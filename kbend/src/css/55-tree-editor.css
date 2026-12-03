@@ -1,0 +1,248 @@
+/* src/css/55-tree-editor.css */
+/* K-Bend: переключатель режимов 1D/3D и редактор дерева граней коробочки. */
+.mode-switch {
+    display: flex;
+    gap: 0.35rem;
+    margin-bottom: 0.85rem;
+    padding: 4px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 0.7rem;
+}
+.mode-switch-btn {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0.45rem 0.6rem;
+    border-radius: 0.5rem;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.18s;
+}
+.mode-switch-btn:hover { color: #e2e8f0; background: rgba(255, 255, 255, 0.05); }
+.mode-switch-btn.active {
+    background: #2563eb;
+    color: #ffffff;
+    border-color: #60a5fa;
+    box-shadow: 0 2px 10px rgba(37, 99, 235, 0.35);
+}
+
+.tree-card {
+    background: rgba(30, 59, 92, 0.25);
+    border: 1px solid rgba(92, 123, 156, 0.28);
+    border-radius: 0.7rem;
+    padding: 0.55rem 0.7rem;
+    margin-bottom: 0.55rem;
+}
+.tree-card-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #60a5fa;
+    text-transform: uppercase;
+    letter-spacing: 0.45px;
+    margin-bottom: 0.4rem;
+}
+.tree-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.45rem;
+}
+.tree-field label {
+    font-size: 0.72rem;
+    color: #94a3b8;
+    margin-bottom: 0.2rem;
+}
+.tree-field input, .tree-field select {
+    padding: 0.38rem 0.55rem;
+    font-size: 0.82rem;
+    border-radius: 0.5rem;
+}
+
+.side-pad {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-rows: auto auto auto;
+    gap: 0.32rem;
+    margin-top: 0.35rem;
+}
+.side-pad-center {
+    grid-column: 2;
+    grid-row: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0.35rem 0.25rem;
+    border-radius: 0.45rem;
+    background: rgba(59, 130, 246, 0.16);
+    border: 1px solid rgba(96, 165, 250, 0.45);
+    color: #e2e8f0;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-align: center;
+    cursor: pointer;
+}
+.side-pad-btn {
+    padding: 0.35rem 0.3rem;
+    border-radius: 0.45rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid;
+    transition: all 0.15s;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.side-pad-btn.side-top    { grid-column: 2; grid-row: 1; }
+.side-pad-btn.side-left   { grid-column: 1; grid-row: 2; }
+.side-pad-btn.side-right  { grid-column: 3; grid-row: 2; }
+.side-pad-btn.side-bottom { grid-column: 2; grid-row: 3; }
+
+.side-pad-btn.free {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(52, 211, 153, 0.4);
+    color: #34d399;
+}
+.side-pad-btn.free:hover { background: #10b981; color: #fff; }
+.side-pad-btn.used {
+    background: rgba(59, 130, 246, 0.18);
+    border-color: rgba(96, 165, 250, 0.45);
+    color: #93c5fd;
+}
+.side-pad-btn.used:hover { background: #2563eb; color: #fff; }
+.side-pad-btn.parent-edge {
+    background: rgba(100, 116, 139, 0.12);
+    border-color: rgba(148, 163, 184, 0.2);
+    color: #64748b;
+    cursor: pointer;
+}
+
+.tree-bend-meta {
+    display: flex;
+    gap: 0.35rem;
+    align-items: center;
+    margin-top: 0.32rem;
+    font-size: 0.72rem;
+    color: #94a3b8;
+}
+.tree-bend-meta input {
+    width: 58px;
+    padding: 0.22rem 0.35rem;
+    font-size: 0.76rem;
+    text-align: center;
+    border-radius: 0.4rem;
+}
+.tree-seg-badge {
+    font-size: 0.68rem;
+    padding: 0.12rem 0.4rem;
+    border-radius: 0.4rem;
+    background: rgba(245, 158, 11, 0.16);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    color: #fbbf24;
+    font-weight: 600;
+}
+
+#treeEditor .bend-item-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.3rem;
+    flex-wrap: nowrap;
+}
+#treeEditor .bend-item-label {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.74rem;
+}
+#treeEditor .bend-item-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.22rem;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+}
+#treeEditor .bend-item-actions .preset-btn {
+    padding: 0.16rem 0.36rem;
+    font-size: 0.68rem;
+    white-space: nowrap;
+}
+#treeEditor .bend-item-actions .dir-btn {
+    padding: 0.16rem 0.38rem;
+    font-size: 0.7rem;
+    white-space: nowrap;
+}
+#treeEditor .bend-item-actions .del-bend-btn {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    flex-shrink: 0;
+    font-size: 0.72rem;
+}
+#treeEditor .tree-seg-slot {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+#treeEditor .tree-seg-badge {
+    white-space: nowrap;
+    font-size: 0.64rem;
+    padding: 0.1rem 0.32rem;
+}
+
+.fold-slider-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: 0.55rem;
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px solid rgba(96, 165, 250, 0.22);
+    margin-left: 0.35rem;
+}
+.fold-slider-lbl {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #94a3b8;
+    white-space: nowrap;
+}
+#foldProgressSlider {
+    width: 92px;
+    accent-color: #3b82f6;
+    cursor: pointer;
+}
+.fold-slider-val {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #60a5fa;
+    min-width: 34px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+.part-mass-chip {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: 0.55rem;
+    background: rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(52, 211, 153, 0.3);
+    color: #6ee7b7;
+    font-size: 0.74rem;
+    font-weight: 600;
+    white-space: nowrap;
+}

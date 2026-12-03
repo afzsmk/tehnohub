@@ -1,0 +1,172 @@
+/* K-Bend: базовые стили, каркас приложения, панели и элементы управления. */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #0c141f;
+            font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+            color: #eef3f9;
+        }
+        .app {
+            display: flex;
+            width: 100%;
+            height: 100vh;
+            gap: 0;
+            background: #0c141f;
+        }
+        .sidebar { 
+            flex: 0 0 420px; 
+            background: rgba(10, 18, 28, 0.95); 
+            padding: 1.2rem; 
+            border-right: 1px solid rgba(255, 255, 255, 0.06);
+            height: 100vh;
+            overflow-y: auto;
+        }
+        .sidebar::-webkit-scrollbar { width: 4px; }
+        .sidebar::-webkit-scrollbar-track { background: transparent; }
+        .sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 2px; }
+        .main-area { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #0a121e; padding: 0.8rem; }
+        .brand-header {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            margin-bottom: 1.1rem;
+            padding-bottom: 0.85rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .brand-logo {
+            width: 44px;
+            height: 44px;
+            flex-shrink: 0;
+            filter: drop-shadow(0 2px 10px rgba(245, 158, 11, 0.3));
+        }
+        .brand-text {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+        .brand-title {
+            font-size: 1.35rem;
+            font-weight: 800;
+            letter-spacing: -0.4px;
+            color: #f8fafc;
+            line-height: 1.1;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .brand-k {
+            color: #f59e0b;
+            text-shadow: 0 0 12px rgba(245, 158, 11, 0.4);
+        }
+        .brand-hyphen {
+            color: #94a3b8;
+        }
+        .brand-badge {
+            font-size: 0.67rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: rgba(245, 158, 11, 0.15);
+            border: 1px solid rgba(245, 158, 11, 0.35);
+            color: #fbbf24;
+            letter-spacing: 0.5px;
+        }
+        .brand-subtitle {
+            font-size: 0.75rem;
+            color: #94a3b8;
+            letter-spacing: 0.2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .input-group { margin-bottom: 0.8rem; }
+        .label-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.3rem; }
+        label { font-size: 0.9rem; font-weight: 500; letter-spacing: 0.3px; color: #d0ddf0; display: flex; align-items: center; gap: 6px; }
+        .preset-group { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+        #thicknessPresets { display: flex; flex-wrap: nowrap; gap: 0.2rem; }
+        #thicknessPresets .preset-btn {
+            padding: 0.15rem 0.38rem;
+            font-size: 0.72rem;
+            min-width: 20px;
+            text-align: center;
+        }
+        .preset-btn {
+            background: rgba(100, 150, 200, 0.2);
+            border: 1px solid rgba(100, 150, 200, 0.4);
+            color: #c0d4f0;
+            font-size: 0.75rem;
+            padding: 0.2rem 0.6rem;
+            border-radius: 1rem;
+            cursor: pointer;
+            transition: 0.1s;
+            white-space: nowrap;
+        }
+        .preset-btn:hover { background: #2563eb; color: white; border-color: white; }
+        .preset-btn.active-preset { background: #2563eb; color: white; border-color: #60a5fa; }
+        
+        #profilePresets .preset-btn { padding: 0.4rem 0.6rem; display: flex; align-items: center; justify-content: center; }
+
+        select, input { width: 100%; padding: 0.55rem 0.8rem; border-radius: 0.7rem; background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 255, 255, 0.12); color: white; font-size: 0.9rem; outline: none; transition: 0.2s; }
+        select:focus, input:focus { border-color: #3b82f6; box-shadow: 0 0 12px rgba(59, 130, 246, 0.3); }
+        .input-row { display: flex; gap: 0.5rem; align-items: center; }
+        .input-row input[type=number] { flex: 1; }
+        .input-row input[type=range] { flex: 2; padding: 0; background: transparent; border: none; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.2); outline: none; cursor: pointer; -webkit-appearance: none; appearance: none; }
+        .input-row input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #60a5fa; border: 2px solid white; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
+        /* Firefox не знает -webkit- псевдоэлементов: без этих правил
+           ползунок рисуется штатным серым кружком. Дублируем стили. */
+        .input-row input[type=range]::-moz-range-track { width: 100%; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.2); border: none; }
+        .input-row input[type=range]::-moz-range-progress { height: 6px; border-radius: 3px; background: transparent; border: none; }
+        .input-row input[type=range]::-moz-range-thumb { box-sizing: content-box; width: 18px; height: 18px; border-radius: 50%; background: #60a5fa; border: 2px solid white; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
+        .warning {
+            font-size: 0.9rem; font-weight: 600; line-height: 1.5; margin-top: 0.3rem; padding: 0.5rem 0.7rem;
+            background: rgba(251, 191, 36, 0.15); border-radius: 0.6rem; transition: all 0.2s; color: #ffdd99; display: none;
+        }
+        .warning-active {
+            display: block;
+            animation: blinkWarning 3s ease-in-out infinite;
+            background: rgba(220, 60, 50, 0.85); border: 1px solid #ffaa00; color: #fff3c9; font-weight: 700;
+        }
+        @keyframes blinkWarning {
+            0% { background: rgba(220, 60, 50, 0.7); border-color: #ffaa00; }
+            50% { background: rgba(255, 100, 50, 0.95); border-color: #ffcc44; }
+            100% { background: rgba(220, 60, 50, 0.7); border-color: #ffaa00; }
+        }
+        .param-panel { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; background: #111c2b; border-radius: 0.8rem; padding: 0.5rem 0.8rem; margin-bottom: 0.5rem; border: 1px solid rgba(255,255,255,0.06); }
+        .param-item { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; background: rgba(255,255,255,0.03); padding: 0.4rem 0.7rem; border-radius: 0.6rem; border: 1px solid transparent; }
+        .param-icon { display: flex; align-items: center; opacity: 0.8; }
+        .param-value { font-size: 1rem; font-weight: 600; color: #fff; }
+        .param-label { font-size: 0.7rem; text-transform: uppercase; color: #8b9bb5; }
+        /* Кнопка техкарты повторяет вид остальных плиток панели: тот же шрифт,
+           та же высота строки и тот же фон. 1.375rem — высота строки значения
+           (param-value, 1rem с обычным межстрочным интервалом), поэтому
+           кнопка встаёт вровень с остальными плитками. */
+        .tech-card-trigger { font: inherit; color: inherit; cursor: pointer; }
+        .tech-card-trigger .param-icon-row { display: flex; align-items: center; gap: 0.3rem; min-height: 1.375rem; }
+        .tech-card-trigger:hover { background: rgba(255,255,255,0.07); border-color: rgba(147, 197, 253, 0.35); }
+        .tech-card-trigger:active { transform: translateY(1px); }
+        
+        #resLength {
+            color: #4ade80 !important;
+            font-size: 1.15rem;
+            font-weight: 700;
+            text-shadow: 0 0 10px rgba(74, 222, 128, 0.3);
+        }
+
+        #btnExportDxf {
+            cursor: pointer;
+            border: 1px solid rgba(74, 222, 128, 0.2);
+            background: rgba(74, 222, 128, 0.04);
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        #btnExportDxf:hover {
+            background: rgba(74, 222, 128, 0.15);
+            border-color: #4ade80;
+            box-shadow: 0 0 15px rgba(74, 222, 128, 0.3);
+            transform: translateY(-1px);
+        }
+        #btnExportDxf:active { transform: translateY(1px); }
+
