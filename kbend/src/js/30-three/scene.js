@@ -504,7 +504,7 @@
         const S = C.getThickness();
 
         const pMesh = getPunchMesh(L, punchType);
-        const dMesh = getDieMesh(L, V, isAcute);
+        const dMesh = getDieMesh(L, V, punchType==="acute");
 
         scene.add(pMesh);
         scene.add(dMesh);
@@ -640,7 +640,7 @@
         const punchPoly = getPunchPolygon(punchType);
         const V = C.getDieV();
         const hasDie = dieMesh && dieMesh.parent;
-        const diePoly = hasDie ? getDiePolygon(V, isAcute) : null;
+        const diePoly = hasDie ? getDiePolygon(V, punchType==='acute') : null;
 
         const collisions = [];
         const collidingLabels = new Set();
@@ -654,7 +654,7 @@
         const S = geom ? geom.S : 2.0;
         const contactSafeDist = Math.max(2.8, Ri + S * 0.2 + 0.8);
         const halfV = V / 2;
-        const dieBaseY = (V <= 10 && !isAcute) ? -120 : -60;
+        const dieBaseY = (V <= 10 && punchType!=='acute') ? -120 : -60;
 
         sheetGroup.traverse(child => {
             if (!child.isMesh) return;
@@ -907,18 +907,18 @@
     function init3D() {
         const wrapper = document.getElementById('drawingArea');
         scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x1a2639);
-        scene.fog = new THREE.FogExp2(0x1a2639, 0.00012);
+        scene.background = null;
+        scene.fog = new THREE.FogExp2(0x1b2029, 0.00012);
 
-        gridHelper = new THREE.GridHelper(1000, 40, 0x3b4c6b, 0x223047);
-        gridHelper.material.opacity = 0.35;
+        gridHelper = new THREE.GridHelper(2400, 96, 0x65768b, 0x465362);
+        gridHelper.material.opacity = 0;
         gridHelper.material.transparent = true;
-        gridHelper.position.y = -0.5;
+        gridHelper.position.y = -4;
         scene.add(gridHelper);
 
         const floorGeo = new THREE.PlaneGeometry(1200, 1200);
         const floorMat = new THREE.MeshStandardMaterial({
-            color: 0x111928, roughness: 0.85, metalness: 0.1, transparent: true, opacity: 0.55
+            color: 0x141920, roughness: 0.85, metalness: 0.1, transparent: true, opacity: 0, depthWrite:false
         });
         floorMesh = new THREE.Mesh(floorGeo, floorMat);
         floorMesh.rotation.x = -Math.PI / 2;
@@ -949,9 +949,11 @@
         camera.position.set(160, 140, 220);
 
         renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.toneMapping = THREE.ReinhardToneMapping;
+        renderer.toneMappingExposure = 1.15;
         renderer.setSize(wrapper.clientWidth, wrapper.clientHeight);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.enabled = false;
         renderer.domElement.id = 'webglCanvas';
         renderer.domElement.style.position = 'absolute';
         renderer.domElement.style.top = '0';
@@ -1033,7 +1035,7 @@
         startRenderLoop();
 
         new ResizeObserver(() => {
-            if(!wrapper.clientWidth) return;
+            if(!wrapper.clientWidth || !wrapper.clientHeight) return;
             camera.aspect = wrapper.clientWidth / wrapper.clientHeight;
             camera.updateProjectionMatrix();
             renderer.setSize(wrapper.clientWidth, wrapper.clientHeight);
@@ -1060,7 +1062,16 @@
                 updateSpriteScales();
             }
             controls.update();
-            renderer.render(scene, camera);
+            // Avoid re-rendering static geometry while the editor is idle.
+            if(KB.workbench?.quickRender()){animate.signature=null;return}
+            if (!sheetGroup) return;
+            const signature = [camera.position.toArray(), camera.quaternion.toArray(), camera.aspect,
+                renderer.domElement.width,renderer.domElement.height, sheetGroup.children[0]?.id,
+                ST.punchEnabled,ST.showLabels,ST.partTurned,ST.simCurrentStep,ST.foldFactor].join('/');
+            if (animate.signature === signature && !simController?.isPlaying && now-animate.time < 800) return;
+            animate.signature=signature;animate.time=now;
+            KB.workbench?.toneTools();renderer.render(scene, camera);
+            if(KB.workbench && (ST.foldFactor===1||ST.foldFactor===0))KB.workbench.dimensions(camera,sheetGroup);
         }
         animate();
     }
@@ -1353,7 +1364,16 @@
         var size = bbox.getSize(new THREE.Vector3());
         var center = bbox.getCenter(new THREE.Vector3());
         var maxDim = Math.max(size.x, size.y, size.z, 80);
+        if (ST.simCurrentStep >= 0 || ST.punchEnabled) maxDim = Math.max(maxDim,310) * 1.22;
         var targetPos = new THREE.Vector3(center.x + maxDim * 1.1, center.y + maxDim * 0.9, center.z + maxDim * 1.3);
+        if (ST.mode === 'box' && ST.simCurrentStep < 0 && !ST.punchEnabled) {
+            var a = new THREE.Vector3(0.59,0.94,1.15).normalize();
+            var across = new THREE.Vector3(a.z,0,-a.x).normalize();
+            var up = new THREE.Vector3().crossVectors(a,across);
+            var extent = function(v){return Math.abs(v.x)*size.x+Math.abs(v.y)*size.y+Math.abs(v.z)*size.z;};
+            var dist = Math.max(extent(up),extent(across)/camera.aspect)*1.98+extent(a)*0.22;
+            targetPos.copy(center).addScaledVector(a,dist);
+        }
         if (animate) {
             animateCamera(targetPos, center, durationMs || 650);
         } else {
@@ -1394,7 +1414,7 @@
         var maxDim = Math.max(size.x, size.y, size.z, 80);
         // dx = 0, dz = +0.01 гарантирует, что ось X (W = ...) строго горизонтальна на экране!
         animateCamera(
-            new THREE.Vector3(center.x, center.y + maxDim * 1.65, center.z + 0.01),
+              new THREE.Vector3(center.x, center.y + Math.max(size.x/camera.aspect,size.z,80) * 1.93, center.z + 0.01),
             center,
             durationMs || 550
         );
@@ -1438,7 +1458,7 @@
             !!turnPart,
             {
                 showLabels: ST.showLabels,
-                selectedFaceId: ST.selectedFaceId || 'root',
+                selectedFaceId: ST.selectedFaceId === 'root' ? 'none' : ST.selectedFaceId,
                 selectedBendIdx: ST.selectedBendIdx,
                 createTextSprite: createTextSprite
             }
@@ -1630,6 +1650,9 @@
 
     KB.three = Object.freeze({
         init: initThree,
+        liveScene:()=>({camera,controls,renderer,sheetGroup,scene,punchMesh,dieMesh,segmentedPunchGroup,lastTreeKin}),
+        cancelCamera:()=>{cancelAnimationFrame(animId);animId=null},
+        clearSheet:()=>disposeGroup(sheetGroup),
         isReady: function () { return !!scene; },
         buildSheet: build3DSheet,
         buildSheetTree: build3DSheetTree,
@@ -1645,6 +1668,7 @@
         showCanvas: showCanvas,
         hideCanvas: hideCanvas,
         fitView: fitView,
+        zoom: function(scale) { camera.position.sub(controls.target).multiplyScalar(scale).add(controls.target); controls.update(); },
         resetView: resetView,
         sideView: sideView,
         topView: topView

@@ -3,6 +3,36 @@
     "use strict";
 
     var S = KB.state;
+    var minAngle = KB.model.geometry.minDieAngle;
+
+    // Не меняем модель при вводе первой цифры или очистке поля.
+    function bindAngleInput(input, onValid) {
+        var saved = input.value;
+        input.min = minAngle;
+        input.title = 'Угол между полками 60–170°. Для гибки нужен запас на пружинение.';
+        input.addEventListener('input', function () {
+            var value = input.valueAsNumber;
+            if (!Number.isFinite(value) || value < minAngle || value > 170) {
+                input.setAttribute('aria-invalid', 'true');
+                return;
+            }
+            input.removeAttribute('aria-invalid');
+            saved = input.value;
+            onValid(value);
+        });
+        function finish() {
+            if (input.hasAttribute('aria-invalid')) {
+                input.value = saved;
+                input.removeAttribute('aria-invalid');
+                KB.workbench.toast('Допустимый угол между полками 60–170°. Сохранено прежнее значение ' + saved + '°.');
+            }
+        }
+        input.addEventListener('change', finish);
+        input.addEventListener('blur', finish);
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') finish();
+        });
+    }
     var callbacks = {
         scheduleRedraw: function () {},
         redraw: function () {},
@@ -21,7 +51,7 @@
     }
 
     function setQuickAngle(idx, angle) {
-        if (!S.bends[idx]) return;
+        if (!S.bends[idx] || !Number.isFinite(angle) || angle < minAngle || angle > 170) return;
         S.bends[idx].angle = angle;
         render();
         callbacks.redraw();
@@ -61,7 +91,7 @@
                     '<div class="bend-item-header">' +
                         '<span class="bend-item-label">Гиб ' + (i + 1) + '</span>' +
                         '<div class="bend-item-actions">' +
-                            '<button type="button" class="preset-btn angle-preset" data-quick-angle="' + i + '" data-angle="60">60</button>' +
+                            '<button type="button" class="preset-btn angle-preset" data-quick-angle="' + i + '" data-angle="75">75</button>' +
                             '<button type="button" class="preset-btn angle-preset" data-quick-angle="' + i + '" data-angle="90">90</button>' +
                             '<button type="button" class="preset-btn angle-preset" data-quick-angle="' + i + '" data-angle="120">120</button>' +
                             '<button type="button" class="preset-btn angle-preset" data-quick-angle="' + i + '" data-angle="150">150</button>' +
@@ -75,8 +105,8 @@
                     '</div>' +
                     '<div class="input-group" style="margin-bottom:0;">' +
                         '<div class="input-row">' +
-                            '<input type="number" id="bendAngle_' + i + '" value="' + b.angle + '" step="1" min="45" max="170" style="flex:0 0 80px; text-align:center;" title="Угол между полками детали: 90° — прямая полка. Пуансон доводится до 180° минус заданный угол, минус пружинение.">' +
-                            '<input type="range" id="bendAngle_' + i + 'Slider" min="45" max="170" step="1" value="' + b.angle + '">' +
+                            '<input type="number" id="bendAngle_' + i + '" value="' + b.angle + '" step="1" min="' + minAngle + '" max="170" style="flex:0 0 80px; text-align:center;">' +
+                            '<input type="range" id="bendAngle_' + i + 'Slider" min="' + minAngle + '" max="170" step="1" value="' + b.angle + '">' +
                             '<span style="font-size:0.8rem; color:#8b9bb5;">°</span>' +
                         '</div>' +
                     '</div>' +
@@ -90,7 +120,7 @@
                 'Добавить гиб' +
             '</button>' +
             '<button class="add-btn" id="convertTo3DBtn" title="Перенести текущий 1D-профиль в 3D-редактор коробочек и достроить боковые стенки">' +
-                '📦 В 3D' +
+                ' В 3D' +
             '</button>' +
         '</div>';
 
@@ -109,14 +139,23 @@
                     var segIdx = parseInt(numId.split('_')[1]);
                     if (!isNaN(segIdx) && S.segments[segIdx]) S.segments[segIdx].length = val;
                 } else if (numId.indexOf('bendAngle_') === 0) {
-                    var bendIdx = parseInt(numId.split('_')[1]);
-                    if (!isNaN(bendIdx) && S.bends[bendIdx]) S.bends[bendIdx].angle = val;
+                    num.dispatchEvent(new Event('input'));
+                    return;
                 }
                 callbacks.scheduleRedraw(true);
             });
         });
 
         document.querySelectorAll('#bendEditor input[type=number]').forEach(function (input) {
+            if (input.id.indexOf('bendAngle_') === 0) {
+                var bendIdx = parseInt(input.id.split('_')[1], 10);
+                bindAngleInput(input, function (angle) {
+                    S.bends[bendIdx].angle = angle;
+                    document.getElementById(input.id + 'Slider').value = angle;
+                    callbacks.scheduleRedraw(true);
+                });
+                return;
+            }
             input.addEventListener('input', function (e) {
                 var slider = document.getElementById(e.target.id + 'Slider');
                 if (slider) slider.value = e.target.value;
@@ -125,9 +164,6 @@
                 if (id.indexOf('seg_') === 0) {
                     var segIdx = parseInt(id.split('_')[1]);
                     if (!isNaN(segIdx) && S.segments[segIdx]) S.segments[segIdx].length = val;
-                } else if (id.indexOf('bendAngle_') === 0) {
-                    var bendIdx = parseInt(id.split('_')[1]);
-                    if (!isNaN(bendIdx) && S.bends[bendIdx]) S.bends[bendIdx].angle = val;
                 }
                 callbacks.scheduleRedraw();
             });
@@ -253,6 +289,7 @@
 
     KB.ui = KB.ui || {};
     KB.ui.editor = Object.freeze({
+        bindAngleInput: bindAngleInput,
         init: init,
         render: render,
         selectBend: selectBend,

@@ -17,9 +17,9 @@
 
     function solverSignature(geom, dims) {
         if (S.mode === 'box' && S.sheetTree) {
-            return 'box|' + S.manualPunch + '|' + geom.matKey + '|' + geom.S + '|' + geom.V + '|' + JSON.stringify(S.sheetTree);
+            return 'box|' + geom.method+'|'+S.manualPunch + '|' + geom.matKey + '|' + geom.S + '|' + geom.V + '|' + JSON.stringify(S.sheetTree);
         }
-        var parts = ['profile', S.manualPunch, geom.matKey, geom.S, geom.V];
+        var parts = ['profile',geom.method, S.manualPunch, geom.matKey, geom.S, geom.V];
         for (var i = 0; i < dims.bends.length; i++) {
             parts.push(dims.bends[i].angle + '/' + dims.bends[i].direction);
         }
@@ -33,6 +33,7 @@
         S.simObservedCollisionStep = S.simCurrentStep;
         S.simObservedHardCollision = '';
         S.simSequence = res ? res.sequence : [];
+        if(KB.workbench) KB.workbench.queueRefresh();
 
         var dot = document.getElementById('simDot');
         var statusText = document.getElementById('simStatusText');
@@ -236,6 +237,7 @@
                 this.currentStepIdx++;
                 this.progress = 0.0;
             } else {
+                if(KB.workbench.atFailure())return;
                 this.currentStepIdx = -1;
                 this.progress = 1.0;
             }
@@ -281,6 +283,7 @@
                         this.updateUI();
                     } else {
                         this.pause();
+                        if(KB.workbench.atFailure())return;
                         this.currentStepIdx = -1;
                         this.progress = 1.0;
                         this.renderStep();
@@ -395,6 +398,7 @@
         },
 
         updateUI: function () {
+            if (KB.workbench) KB.workbench.markStep(this.currentStepIdx);
             var stepText = document.getElementById('simStepText');
             var playLabel = document.getElementById('simPlayLabel');
             var playIcon = document.getElementById('simPlayIcon');
@@ -414,7 +418,7 @@
                         var bIdx = (cur.bendIdx !== undefined) ? cur.bendIdx : cur.bendIndex;
                         var flipIcon = cur.turnBeforeStep ? ' ↻ поворот' : '';
                         var name = (S.mode === 'box' && cur.label) ? cur.label : ('Гиб ' + (bIdx + 1));
-                        stepText.textContent = 'Шаг ' + (this.currentStepIdx + 1) + '/' + seq.length + ' (' + name + flipIcon + ')';
+                        stepText.textContent = 'Шаг ' + (this.currentStepIdx + 1) + '/' + (S.simSolverResult.isFeasible?seq.length:getGeometry().bends.length) + ' (' + name + flipIcon + ')';
                     }
                 }
             }

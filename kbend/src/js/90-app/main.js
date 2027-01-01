@@ -48,7 +48,7 @@
             bendAngles = getBendAngles();
         }
         var geom = KB.model.geometry.calculate({
-            materialKey: getMaterialKey(),
+            materialKey: getMaterialKey(),method:S.method,
             thickness: getThickness(),
             manualDie: S.manualDie,
             bends: bendsInput,
@@ -138,7 +138,7 @@
                 if (S.mode === 'box') KB.ui.treeEditor.selectFace(faceId);
             },
             onAddFlangeFrom3D: function (faceId, side) {
-                if (S.mode === 'box') KB.ui.treeEditor.addFlangeAt(faceId, side);
+                if (S.mode === 'box') KB.workbench.beginEdge(faceId, side);
             },
             calculateGeometry: calculateGeometry,
             updateBendEditor: function () {
@@ -159,7 +159,6 @@
     }
 
     var foldAnimId = null;
-
     function syncFoldUI() {
         var pct = Math.round((S.foldFactor !== undefined ? S.foldFactor : 1) * 100);
         var sl = document.getElementById('foldProgressSlider');
@@ -169,72 +168,10 @@
         var bentBtn = document.getElementById('bentViewBtn');
         var flatBtn = document.getElementById('flatViewBtn');
         if (bentBtn) bentBtn.classList.toggle('active', pct > 5);
-        if (flatBtn) flatBtn.classList.toggle('active', pct <= 5);
+        if (flatBtn) flatBtn.classList.toggle('active', false);
     }
 
-    function renderFoldFrameOnly() {
-        var geom = calculateGeometry();
-        var dims = getProfileDims();
-        if (!geom || !dims) return;
-        var flatPattern = (S.mode === 'box' && S.sheetTree)
-            ? KB.model.flatPattern.computeFlatPattern(S.sheetTree, geom)
-            : null;
-        var totalLen = flatPattern ? flatPattern.bbox.width : computeFlatLength(geom, dims);
-        drawBent(geom, dims, flatPattern, totalLen);
-    }
-
-    function animateFoldTo(targetFactor, switchCamera) {
-        if (foldAnimId) {
-            cancelAnimationFrame(foldAnimId);
-            foldAnimId = null;
-        }
-        // Если запущена симуляция гибки — переходим к готовой детали перед разгибанием
-        if (S.simCurrentStep >= 0 && KB.simulation && KB.simulation.controller) {
-            KB.simulation.controller.showFinishedPart(true);
-        }
-        var startFactor = (S.foldFactor !== undefined) ? S.foldFactor : 1.0;
-        var startTime = performance.now();
-        var duration = 1100;
-
-        if (Math.abs(targetFactor - startFactor) < 0.01) {
-            S.foldFactor = targetFactor;
-            S.currentView = targetFactor <= 0.01 ? 'flat' : 'bent';
-            syncFoldUI();
-            renderFoldFrameOnly();
-            if (switchCamera && KB.three.isReady()) {
-                if (targetFactor <= 0.01) KB.three.topView(650);
-                else KB.three.fitView(true, 650);
-            }
-            return;
-        }
-
-        // Запускаем плавное движение камеры синхронно с началом сгибания/разгибания (без рывка в конце!)
-        if (switchCamera && KB.three.isReady()) {
-            if (targetFactor <= 0.01) KB.three.topView(duration);
-            else KB.three.fitView(true, duration);
-        }
-
-        function step(now) {
-            var t = Math.min(1, (now - startTime) / duration);
-            // Плавная синусоидальная кривая (мягкий старт и мягкая остановка без рывков)
-            var ease = 0.5 - 0.5 * Math.cos(Math.PI * t);
-            S.foldFactor = startFactor + (targetFactor - startFactor) * ease;
-            S.currentView = S.foldFactor <= 0.01 ? 'flat' : 'bent';
-            syncFoldUI();
-            renderFoldFrameOnly();
-            if (t < 1) {
-                foldAnimId = requestAnimationFrame(step);
-            } else {
-                foldAnimId = null;
-                S.foldFactor = targetFactor;
-                S.currentView = targetFactor <= 0.01 ? 'flat' : 'bent';
-                syncFoldUI();
-                renderFoldFrameOnly();
-            }
-        }
-        foldAnimId = requestAnimationFrame(step);
-    }
-
+    function animateFoldTo(target){KB.workbench.animate(target)}
     function drawBent(geom, dims, flatPattern, totalLen) {
         if (!KB.three.isReady()) KB.three.init(getThreeContext());
         svg.style.display = 'none';
@@ -249,6 +186,7 @@
         }
 
         // 1. Полная 3D-развёртка (0%) — точный лазерный контур DXF с вырезами, осями гибов и размерами
+        if (foldFactor < 1 && KB.workbench.foldFrame(geom,dims,foldFactor))return;
         if (foldFactor <= 0.005) {
             if (S.mode === 'box' && flatPattern) {
                 KB.three.buildFlatTree3D(flatPattern, geom);
@@ -292,7 +230,8 @@
         }
     }
 
-    function exportToDXF() {
+    async function exportToDXF() {
+        if (!await KB.workbench.checkExport()) return;
         var geom = calculateGeometry();
         var dims = getProfileDims();
         var dxf = null;
@@ -306,13 +245,13 @@
             }
         } else {
             var totalLen = computeFlatLength(geom, dims);
-            if (!geom || totalLen <= 0) { alert('Нет данных для экспорта!'); return; }
+            if (!geom || totalLen <= 0) { KB.workbench.toast('Нет данных для экспорта!'); return; }
             var L_mm = getBendLength();
             dxf = KB.export.dxf.build(geom, dims, totalLen, L_mm);
             fileName = 'kbend_flat_' + totalLen.toFixed(1) + 'x' + L_mm + '.dxf';
         }
 
-        if (!dxf) { alert('Нет данных для экспорта!'); return; }
+        if (!dxf) { KB.workbench.toast('Нет данных для экспорта!'); return; }
 
         var blob = new Blob([dxf], { type: 'application/dxf' });
         var link = document.createElement('a');
@@ -326,20 +265,23 @@
     }
 
     function collectTechCardData() {
+        redraw();
         var geom = calculateGeometry();
         var dims = getProfileDims();
         if (!geom || !dims || dims.segments.length === 0) return null;
 
-        var solveResult = KB.simulation.solve(geom, dims);
-        var profileName = document.getElementById('profileName').value.trim() || (S.mode === 'box' ? 'Коробочка' : 'Без названия');
+        var solveResult = KB.simulation.solve(geom,dims);
+        if(!solveResult.isFeasible)solveResult={...solveResult,sequence:[]};
+        var profileName = document.getElementById('docName').value.trim() || (S.mode === 'box' ? 'Коробочка' : 'Без названия');
         var materialName = (materialData[geom.matKey] && materialData[geom.matKey].name) || geom.matKey;
         var forceValue = ((document.getElementById('resForce') && document.getElementById('resForce').textContent) || '—').trim();
-        var warningsText = ((document.getElementById('warningBox') && document.getElementById('warningBox').innerText) || '').trim();
+        var warningsText = ((document.getElementById('warningBox') && document.getElementById('warningBox').textContent) || '').trim();
         var warnings = warningsText ? warningsText.split(/\n| · /).map(function (x) { return x.trim(); }).filter(Boolean) : [];
 
         var flatPattern = (S.mode === 'box' && S.sheetTree)
             ? KB.model.flatPattern.computeFlatPattern(S.sheetTree, geom)
             : null;
+        if(flatPattern?.overlaps.length||warningsText.includes('❌'))solveResult={isFeasible:false,sequence:[],message:'Есть блокирующие замечания. Проверьте геометрию и нагрузку.'};
         var maxEdgeLen = getBendLength();
         if (S.mode === 'box' && dims.bends.length > 0) {
             maxEdgeLen = Math.max.apply(null, dims.bends.map(function (b) { return b.edgeLength || 0; }));
@@ -357,7 +299,7 @@
             punchPlan1D: punchPlan1D,
             totalLen: flatPattern ? flatPattern.bbox.width : computeFlatLength(geom, dims),
             solveResult: solveResult,
-            profileName: profileName,
+            profileName: '[ПРОТОТИП] ' + profileName,
             materialName: materialName,
             forceValue: forceValue,
             bendLength: maxEdgeLen,
@@ -379,6 +321,7 @@
     }
 
     function redraw(deferSolver) {
+        KB.workbench.beforeRedraw();
         var geom = calculateGeometry();
         var dims = getProfileDims();
         var flatPattern = (S.mode === 'box' && S.sheetTree && geom)
@@ -422,10 +365,11 @@
         var needFit = S.resetViewOnSwitch || !S.firstDrawDone;
         syncFoldUI();
         drawBent(geom, dims, flatPattern, totalLen);
+        KB.workbench.sync(geom,dims,flatPattern,totalLen,messages);
 
         if (needFit) {
             ensureThree();
-            if (S.foldFactor <= 0.005) KB.three.topView();
+            if (S.foldFactor <= 0.005) KB.three.fitView();
             else if (S.mode === 'box' || S.firstDrawDone) KB.three.fitView();
             else KB.three.sideView();
             S.firstDrawDone = true;
@@ -454,14 +398,14 @@
                         var inp = document.getElementById(field);
                         var slider = document.getElementById(field + 'Slider');
                         if (inp) {
-                            inp.value = Math.round(value);
+                            inp.value = value;
                             if (slider) slider.value = value;
                         }
                         redraw();
                     }
                 } else if (field && !isNaN(value) && field.indexOf('bendLen_') === 0 && S.sheetTree) {
                     var bendId = field.slice('bendLen_'.length);
-                    KB.model.tree.updateBend(S.sheetTree, bendId, { flangeLength: Math.ceil(value) });
+                    KB.workbench.fix(bendId, Math.ceil(value));return;
                     KB.ui.treeEditor.render();
                     redraw();
                 }
@@ -473,7 +417,7 @@
                 var v = parseFloat(b.dataset.thickness);
                 document.getElementById('thickness').value = v;
                 document.getElementById('thicknessSlider').value = v;
-                resetManualDie();
+                // V is pinned until automatic selection is explicitly restored.
                 redraw();
             });
         });
@@ -483,7 +427,7 @@
                 document.querySelectorAll('#materialPresets .mat-btn').forEach(function (x) { x.classList.remove('active-preset'); });
                 b.classList.add('active-preset');
                 document.getElementById('material').value = b.dataset.material;
-                resetManualDie();
+                // V is pinned until automatic selection is explicitly restored.
                 redraw();
             });
         });
@@ -492,33 +436,13 @@
             b.addEventListener('click', function () { KB.ui.editor.applyPreset(b.dataset.preset); });
         });
 
-        document.getElementById('flatViewBtn').addEventListener('click', function () {
-            animateFoldTo(0.0, true);
-        });
-        document.getElementById('bentViewBtn').addEventListener('click', function () {
-            animateFoldTo(1.0, true);
-        });
-        var foldSlider = document.getElementById('foldProgressSlider');
-        if (foldSlider) {
-            foldSlider.addEventListener('input', function () {
-                if (foldAnimId) { cancelAnimationFrame(foldAnimId); foldAnimId = null; }
-                if (S.simCurrentStep >= 0 && KB.simulation && KB.simulation.controller) {
-                    KB.simulation.controller.showFinishedPart(true);
-                }
-                S.foldFactor = Math.max(0, Math.min(1, (parseFloat(foldSlider.value) || 0) / 100));
-                S.currentView = S.foldFactor <= 0.01 ? 'flat' : 'bent';
-                syncFoldUI();
-                renderFoldFrameOnly();
-            });
-        }
-
         document.getElementById('thickness').addEventListener('input', function () {
             var raw = document.getElementById('thickness').value;
             var v = parseFloat(raw);
             if (!isNaN(v)) {
                 document.getElementById('thicknessSlider').value = Math.min(7, Math.max(0.5, v));
             }
-            resetManualDie();
+            // V is pinned until automatic selection is explicitly restored.
             scheduleRedraw(true);
         });
         document.getElementById('thickness').addEventListener('change', function () {
@@ -527,12 +451,12 @@
             if (v > 7) v = 7;
             document.getElementById('thickness').value = v;
             document.getElementById('thicknessSlider').value = v;
-            resetManualDie();
+            // V is pinned until automatic selection is explicitly restored.
             scheduleRedraw(false);
         });
         document.getElementById('thicknessSlider').addEventListener('input', function () {
             document.getElementById('thickness').value = parseFloat(document.getElementById('thicknessSlider').value).toFixed(1);
-            resetManualDie();
+            // V is pinned until automatic selection is explicitly restored.
             scheduleRedraw(true);
         });
 
@@ -557,7 +481,7 @@
             scheduleRedraw(false);
         });
         document.getElementById('material').addEventListener('change', function () {
-            resetManualDie();
+            // V is pinned until automatic selection is explicitly restored.
             redraw();
         });
         document.getElementById('resDieSelect').addEventListener('change', function (e) {
@@ -571,11 +495,12 @@
         document.getElementById('btnExportDxf').addEventListener('click', exportToDXF);
 
         document.addEventListener('keydown', function (e) {
+            if (document.querySelector('dialog[open], #techCardOverlay.show') || (e.target.tagName === 'BUTTON' && e.key === ' ')) return;
             if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
             if ((e.key === 'd' || e.key === 'D' || e.key === ' ') && S.selectedBendIdx >= 0) {
                 if (S.mode === 'box' && S.sheetTree) {
                     e.preventDefault();
-                    KB.model.tree.flipBend(S.sheetTree, S.selectedBendIdx);
+                    KB.workbench.flip(S.selectedBendIdx);return;
                     KB.ui.treeEditor.render();
                     redraw();
                 } else if (S.selectedBendIdx < S.bends.length) {
@@ -630,15 +555,6 @@
             redraw();
         });
 
-        document.getElementById('viewHelp').addEventListener('click', function () {
-            var overlay = document.getElementById('helpOverlay');
-            overlay.classList.toggle('show');
-            document.getElementById('viewHelp').classList.toggle('active');
-        });
-        document.getElementById('closeHelpBtn').addEventListener('click', function () {
-            document.getElementById('helpOverlay').classList.remove('show');
-            document.getElementById('viewHelp').classList.remove('active');
-        });
     }
 
     function init() {
@@ -649,6 +565,10 @@
                 if (KB.simulation) KB.simulation.controller.showFinishedPart(skipRender);
             },
             convertTo3D: function () {
+                if (S.bends.some(function (bend) { return bend.angle < KB.model.geometry.minDieAngle; })) {
+                    KB.workbench.toast('Перенос отменён. В профиле есть угол меньше 60°. Измените его вручную.');
+                    return;
+                }
                 var converted = KB.model.tree.fromLinearProfile(S.segments, S.bends, getBendLength());
                 if (!converted) return;
                 S.sheetTree = converted;
@@ -689,9 +609,10 @@
         });
         KB.ui.techCard.init(collectTechCardData);
 
+        KB.app = {redraw, setMode, getProfileDims, calculateGeometry, animateFoldTo, syncFoldUI};
         bindGlobalEvents();
         KB.ui.editor.render();
-        redraw();
+        KB.workbench.start();
     }
 
     init();

@@ -6,6 +6,27 @@
     var constants = KB.core.constants;
     var materialData = constants.materialData;
     var availableDies = constants.availableDies;
+    var minDieAngle = 60;
+
+    // Проверяем угол между полками под нагрузкой, не поворот листа.
+    function angleProblem(geom, bends, fixedDieAngle) {
+        for (var i = 0; i < bends.length; i++) {
+            var angle = bends[i].angle;
+            var prefix = 'Гиб ' + (i + 1) + ': ';
+            if (!Number.isFinite(angle) || angle < minDieAngle || angle > 170) {
+                return prefix + 'угол вне диапазона 60–170°';
+            }
+            var dieAngle = fixedDieAngle || (angle < 85 ? minDieAngle : 85);
+            var loaded = geom.bends[i].loadedAngle ?? (angle - geom.bends[i].springbackDeg);
+            if (!Number.isFinite(loaded) || loaded <= dieAngle) {
+                return prefix + 'для матрицы ' + dieAngle + '° нет запаса на пружинение';
+            }
+            if (dieAngle === minDieAngle && geom.V === 50) {
+                return prefix + 'на матрице 60° нет ручья V50';
+            }
+        }
+        return '';
+    }
 
     function clampBendAngle(angle) {
         return Math.min(170, Math.max(10, angle));
@@ -110,17 +131,19 @@
 
         var R = getAirRadius(V, S, matKey);
         var K = getKFactor(R, S);
+        var method = input.method === "nominal" ? "nominal" : "legacy";
         var bendData = bendAngles.map(function (bendDeg) {
             var springbackDeg = getSpringbackAngle(bendDeg, R, S, matKey);
-            var loadBendDeg = Math.max(0.1, bendDeg - springbackDeg);
-            var rad = loadBendDeg * Math.PI / 180;
-            var BA = Math.PI * (R + K * S) * (loadBendDeg / 180);
+            var loadBendDeg = bendDeg + springbackDeg;
+            var allowanceDeg = method === "nominal" ? bendDeg : Math.max(0.1,bendDeg-springbackDeg);
+            var rad = allowanceDeg * Math.PI / 180;
+            var BA = Math.PI * (R + K * S) * (allowanceDeg / 180);
             var OSSB = (R + S) * Math.tan(rad / 2);
             var BD = 2 * OSSB - BA;
-            return { bendAngleDeg: bendDeg, loadBendDeg: loadBendDeg, springbackDeg: springbackDeg, OSSB: OSSB, BA: BA, BD: BD };
+            return { allowanceDeg, finishedAngle:180-bendDeg, loadedAngle:180-loadBendDeg, bendAngleDeg: bendDeg, loadBendDeg: loadBendDeg, springbackDeg: springbackDeg, OSSB: OSSB, BA: BA, BD: BD };
         });
 
-        return { matKey: matKey, S: S, V: V, R: R, K: K, bends: bendData };
+        return { method, matKey: matKey, S: S, V: V, R: R, K: K, bends: bendData };
     }
 
     function computeFlatLength(geom, dims) {
@@ -167,6 +190,8 @@
 
     KB.model = KB.model || {};
     KB.model.geometry = Object.freeze({
+        minDieAngle: minDieAngle,
+        angleProblem: angleProblem,
         clampBendAngle: clampBendAngle,
         getBendAngles: getBendAngles,
         getExternalAngles: getExternalAngles,

@@ -7,7 +7,7 @@
 
     function buildSheetMaterial(matKey) {
         var matProps = {
-            steel:     { color: 0x8899a6, roughness: 0.45, metalness: 0.65 },
+            steel:     { color: 0xa2bad3, roughness: 0.58, metalness: 0.22 },
             stainless: { color: 0xcfd5db, roughness: 0.25, metalness: 0.85 },
             aluminum:  { color: 0xe2e8f0, roughness: 0.35, metalness: 0.55 },
             copper:    { color: 0xcb6d51, roughness: 0.30, metalness: 0.75 }
@@ -60,6 +60,7 @@
         geo.rotateX(-Math.PI * 0.5);
         var mat = new THREE.MeshBasicMaterial({
             map: tex,
+            toneMapped: false,
             transparent: true,
             depthWrite: false,
             side: THREE.DoubleSide
