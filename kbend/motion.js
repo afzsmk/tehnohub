@@ -79,10 +79,12 @@ function foldFrame(g,d,u){
  group.updateMatrixWorld(true);$('dims').replaceChildren();return true
 }
 function stopMotion(){cancelAnimationFrame(run);run=0;fullQuality();foldLabel()}
+function foldTarget(){return S.foldFactor>=.999?0:S.foldFactor<=.001?1:goal}
 function foldLabel(){
  const el=$('foldToggle');if(!el)return;
- el.innerHTML=(run?'<b>Ⅱ</b>':I(S.foldFactor>.999?'dn':'up'))+'Сгиб';
- el.title=run?'Пауза':S.foldFactor>.999?'Развернуть деталь':S.foldFactor<.001?'Согнуть деталь':'Продолжить движение';
+ const target=foldTarget(),label=run?'Пауза':target?'Свернуть':'Развернуть';
+ el.innerHTML=(run?'<b>Ⅱ</b>':I(target?'up':'dn'))+label;
+ el.title=run?'Приостановить движение':label+' деталь';
  el.classList.toggle('on',!!run);
 }
 function prepareFold(){
@@ -112,9 +114,9 @@ function animate(target){
  run=requestAnimationFrame(tick);foldLabel()
 }
 function bindMotion(){
- q('.fold-slider-lbl').outerHTML=btn('foldToggle','dn','Сгиб');
+ q('.fold-slider-lbl').outerHTML=btn('foldToggle','dn','Развернуть');
  $('foldProgressSlider').addEventListener('pointerdown',stopMotion);
- $('foldToggle').onclick=()=>run?stopMotion():animate(S.foldFactor>=.999?0:S.foldFactor<=.001?1:goal);
+ $('foldToggle').onclick=()=>run?stopMotion():animate(foldTarget());
  $('foldProgressSlider').oninput=e=>{stopMotion();prepareFold();const t=+e.target.value/100;goal=t<S.foldFactor?0:1;positionFold(t)};
  foldLabel()
 }

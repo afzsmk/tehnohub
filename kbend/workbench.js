@@ -692,10 +692,12 @@ function foldFrame(g,d,u){
  group.updateMatrixWorld(true);$('dims').replaceChildren();return true
 }
 function stopMotion(){cancelAnimationFrame(run);run=0;fullQuality();foldLabel()}
+function foldTarget(){return S.foldFactor>=.999?0:S.foldFactor<=.001?1:goal}
 function foldLabel(){
  const el=$('foldToggle');if(!el)return;
- el.innerHTML=(run?'<b>Ⅱ</b>':I(S.foldFactor>.999?'dn':'up'))+'Сгиб';
- el.title=run?'Пауза':S.foldFactor>.999?'Развернуть деталь':S.foldFactor<.001?'Согнуть деталь':'Продолжить движение';
+ const target=foldTarget(),label=run?'Пауза':target?'Свернуть':'Развернуть';
+ el.innerHTML=(run?'<b>Ⅱ</b>':I(target?'up':'dn'))+label;
+ el.title=run?'Приостановить движение':label+' деталь';
  el.classList.toggle('on',!!run);
 }
 function prepareFold(){
@@ -725,9 +727,9 @@ function animate(target){
  run=requestAnimationFrame(tick);foldLabel()
 }
 function bindMotion(){
- q('.fold-slider-lbl').outerHTML=btn('foldToggle','dn','Сгиб');
+ q('.fold-slider-lbl').outerHTML=btn('foldToggle','dn','Развернуть');
  $('foldProgressSlider').addEventListener('pointerdown',stopMotion);
- $('foldToggle').onclick=()=>run?stopMotion():animate(S.foldFactor>=.999?0:S.foldFactor<=.001?1:goal);
+ $('foldToggle').onclick=()=>run?stopMotion():animate(foldTarget());
  $('foldProgressSlider').oninput=e=>{stopMotion();prepareFold();const t=+e.target.value/100;goal=t<S.foldFactor?0:1;positionFold(t)};
  foldLabel()
 }
@@ -910,6 +912,24 @@ function atFailure(){
  }
  drawStop(1);$('failure').scrollIntoView({block:'nearest'});requestAnimationFrame(()=>requestAnimationFrame(fitCurrent));return true
 }
+// Project annular sections in the same local axes as the sheet mesh.
+function drawBendSection(b,g,align,color,poly){
+ if(b.curRad<.005)return;
+ const m=new THREE.Matrix4().fromArray(align).multiply(new THREE.Matrix4().fromArray(b.edgeMatrix));
+ const point=(r,t,z)=>new THREE.Vector3(r*Math.sin(t),b.dir*(g.R+g.S/2-r*Math.cos(t)),z).applyMatrix4(m);
+ const half=b.edgeLength/2,n=Math.ceil(b.curRad*24);
+ const rim=r=>Array.from({length:n+1},(_,k)=>point(r,b.curRad*k/n,-half));
+ const end=rim(g.R).concat(rim(g.R+g.S).reverse());
+ const dx=m.elements[8]*b.edgeLength,dy=m.elements[9]*b.edgeLength;
+ if(Math.hypot(dx,dy)<1e-6){poly(end,color);return}
+ // Sweep the end section along the projected bend axis.
+ const far=end.map(p=>({x:p.x+dx,y:p.y+dy}));
+ if(Math.abs(m.elements[10])>1e-6){poly(end,color,.2);poly(far,color,.2)}
+ for(let j=0;j<end.length;j++){
+ const k=(j+1)%end.length;
+ poly([end[j],end[k],far[k],far[j]],color,.1,'none')
+ }
+}
 function drawStop(frac){
  resetTint();
  const f=diagnostic,{g,d}=last,i=f.bendIdx,res=S.simSolverResult;
@@ -960,6 +980,10 @@ function drawStop(frac){
  if(f.kind==='die_support')for(const x of [1,-1].map(s=>s*(g.V/2+3)))svg+=`<path d="M${x} -18v36" stroke="${red}" stroke-dasharray="2 2"/>`
  }
  if(box()&&kin){
+ for(const b of kin.bends){
+ const color=matches(b.childFaceId)||hit.label==='Гиб '+(b.bendIndex+1)?red:b.bendIndex===i||active(b.childFaceId)?blue:'#9cabc0';
+ drawBendSection(b,g,kin.alignMatrix,color,poly)
+ }
  for(const face of kin.faces.slice().sort((a,b)=>+matches(a.id)- +matches(b.id))){
  const color=matches(face.id)||f.kind==='die_support'&&active(face.id)?red:active(face.id)?blue:'#9cabc0';
  const {topQuad:a,botQuad:b}=face;
@@ -968,7 +992,35 @@ function drawStop(frac){
  }
  }else{
  const k=KB.solver.kinematics,profile=k.getKinematicProfile2D(g,d,formed,i??0,i==null?1:progress,k.computeCollisionKeepRegion(g));
- for(const s of profile.outlineSegments)poly([s.p1,s.p2].map(p=>({x:p.x*(f.partTurned?-1:1),y:p.y})),s.label===hit.label||hit.label?.startsWith(s.label+' ')||i==null&&[hit.segA,hit.segB].some(j=>s.label?.endsWith(' '+(j+1)))?red:blue)
+ // The profile solver orders both chains outwards from the active bend.
+ const segments=profile.outlineSegments,center=i??0,r=g.R+g.S/2;
+ const xy=p=>(f.partTurned?-p.x:p.x)+' '+(-p.y);
+ const arc=(a,b,radius,sweep,color)=>{
+ svg+='<path d="M'+xy(a)+' A'+radius+' '+radius+' 0 0 '+Number(!!sweep!==!!f.partTurned)+' '+xy(b)+'" fill="none" stroke="'+color+'" stroke-width="1.6" vector-effect="non-scaling-stroke"/>'
+ };
+ const left=segments[0].p1,right=segments[center+1].p1;
+ if(progress*g.bends[center].bendAngleDeg>.3)arc(left,right,r,false,blue);
+ else poly([left,right].map(p=>({x:f.partTurned?-p.x:p.x,y:p.y})),blue);
+ for(let j=0;j<segments.length;j++){
+ const s=segments[j],next=segments[j+1];
+ if(next&&j!==center){
+ const a=s.p2,b=next.p1;
+ if(Math.hypot(a.x-b.x,a.y-b.y)>1e-6){
+ svg+='<path d="M'+xy(a)+' L'+xy(b)+'" stroke="'+blue+'" vector-effect="non-scaling-stroke" stroke-width="1.6"/>'
+ }else{
+ const u=new THREE.Vector2(a.x-s.p1.x,a.y-s.p1.y),v=new THREE.Vector2(next.p2.x-b.x,next.p2.y-b.y);
+ const limit=Math.min(u.length(),v.length())/2;
+ u.normalize();v.normalize();
+ const tan=Math.tan(Math.acos(Math.max(-1,Math.min(1,u.dot(v))))/2);
+ const trim=Math.min(limit,r*tan);
+ if(trim>1e-6){
+ a.x-=u.x*trim;a.y-=u.y*trim;b.x+=v.x*trim;b.y+=v.y*trim;
+ arc(a,b,trim/tan,u.cross(v)<0,blue)
+ }
+ }
+ }
+ poly([s.p1,s.p2].map(p=>({x:p.x*(f.partTurned?-1:1),y:p.y})),s.label===hit.label||hit.label?.startsWith(s.label+' ')||i==null&&[hit.segA,hit.segB].some(j=>s.label?.endsWith(' '+(j+1)))?red:blue)
+ }
  }
  const minX=Math.min(...xs),minY=Math.min(...ys),w=Math.max(...xs)-minX,h=Math.max(...ys)-minY;
  if(hit.point&&frac===1)svg+=`<circle cx="${hit.point.x}" cy="${-hit.point.y}" r="${Math.max(w,h)*.03}" stroke="${red}" stroke-width="3" vector-effect="non-scaling-stroke" fill="white" fill-opacity=".4"/>`;
@@ -1100,7 +1152,7 @@ function openGuide(){
  <details open><summary>Как задать угол и длину</summary><p>Задайте наружные размеры до виртуального пересечения полок. Угол вводится между полками готовой детали, от 60° до 170°. Для 120° лист поворачивается на 60°. Пружинение увеличивает необходимый поворот. Угол под нагрузкой должен остаться больше угла матрицы.</p><p>${ex}</p></details>
  <details><summary>Конструкция, грани и связи</summary><p>В «Параметрах» меняйте всю группу. В «Гранях» выберите гиб и разорвите связь перед отдельной правкой. Знак «+» на свободной кромке добавляет полку. Для линейного профиля доступны шаблоны, добавление гибов, изменение направления и перенос в объёмную деталь. Ctrl+Z и Ctrl+Y отменяют и возвращают изменения.</p></details>
  <details><summary>Оснастка и опора</summary><p>Гусёк 85° работает в модели с матрицей 85°, прямой пуансон 26° с матрицей 60°. В острой матрице нет V50. Автоподбор ищет одну пару на весь маршрут. Явный выбор сохраняется при смене толщины. У короткой полки может не быть опоры на плечах матрицы.</p><p>${b?'Для Г'+(j+1)+' минимум по модели '+fmt(G.getMinFlange(g.V,g.S,a[j].angle,g.R,g.K),2)+' мм.':''}</p></details>
- <details><summary>Развёртка и чертёж</summary><p>«Сгиб» запускает и останавливает движение. Процент можно задать вручную. «Развёртка» открывает векторный контур. Синий ↑ обозначает гиб вверх, оранжевый ↓ вниз. После угла указан номер операции. Настройки видимости рядом с камерой позволяют приглушить станок. Колесо меняет масштаб, перетаскивание смещает лист. Двойной щелчок возвращает к модели. Видимость слоёв не влияет на DXF.</p></details>
+ <details><summary>Развёртка и чертёж</summary><p>«Развернуть» и «Свернуть» запускают движение. «Пауза» останавливает его. Наведите указатель на показатель внизу, чтобы увидеть расчёт. Щелчок закрепляет подсказку, Esc закрывает её. Процент можно задать вручную. «Развёртка» открывает векторный контур. Синий ↑ обозначает гиб вверх, оранжевый ↓ вниз. После угла указан номер операции. Настройки видимости рядом с камерой позволяют приглушить станок. Колесо меняет масштаб, перетаскивание смещает лист. Двойной щелчок возвращает к модели. Видимость слоёв не влияет на DXF.</p></details>
  <details><summary>Отказ и ограничения проверки</summary><p>В «Гибке» выберите «Показать причину». Красным выделяется участок, из-за которого попытка остановлена. Круг отмечает проверенную точку, если она известна. Пунктир у матрицы показывает требуемую опору. При отказе на подводе деталь может уже пересекать стол. Проверьте длину полки и разворот.</p><p>Проверяются дискретные положения модели. Если достигнут лимит поиска, возможны непроверенные маршруты. Отсутствие найденного порядка не доказывает невозможность изготовления. Контакт при отводе требует отдельной проверки. Симуляция использует углы готовой детали, без моделирования упругой деформации.</p></details>
  <details><summary>Формулы и метод расчёта</summary><p>Ri = 0,156 V · (8S / V)⁻⁰·² · (Rm / 400)⁰·¹⁵. При закреплённом V рост S снижает Ri из-за степени −0,2. K вычисляется далее по Ri / S. Проверьте тенденцию в «Сравнении».</p><p>Поворот β = 180° − угол между полками. Для совместимости с K-Bend α = β − поправка, для метода «Готовая деталь» α = β. В формулах α в радианах. BA = α · (Ri + K · S), OSSB = (Ri + S) · tan(α / 2), BD = 2 · OSSB − BA. Длина профиля равна сумме наружных длин за вычетом Σ BD.</p><p>Сейчас выбран метод «${g.method==='nominal'?'Готовая деталь':'Совместимость K-Bend'}». Изменить его можно в «Расчёте». Модель не откалибрована по замерам Delem. Журнал в «Выпуске» хранит результаты на устройстве.</p><p>${safe([...$('explanation').childNodes].map(n=>n.nodeName==='BR'?' · ':n.textContent).join('').replace(/(\d)\.(?=\d)/g,'$1,'))}</p></details>
  <details><summary>Клавиши и хранение</summary><p>F1 открывает справку. P показывает оснастку, F разворачивает деталь у пуансона, D или пробел меняет направление выбранного гиба. Ctrl+S сохраняет деталь в библиотеке этого браузера. Каждая версия Studio использует отдельное хранилище.</p></details></div>`);
@@ -1219,9 +1271,80 @@ function setupNext(){
  bindPaper();bindMotion();libraryUI();bindFieldHints();
 }
 
+let metricAnchor,metricPinned=false,metricTip;
+function metricDetails(id){
+ const {g,d,fp,L,peak,width}=last,{R,S:t,V,K}=g;
+ const mat=KB.core.constants.materialData[g.matKey],rm=mat.Rm;
+ const total=g.bends.reduce((n,b)=>n+b.BD,0);
+ switch(id){
+ case 'resLength':{
+ const b=fp?.bbox;
+ return b?['Габариты заготовки','Размер по крайним точкам контура с учётом гибов.',
+ 'X: '+fmt(b.maxX,3)+' − ('+fmt(b.minX,3)+') = '+fmt(b.width)+' мм',
+ 'Y: '+fmt(b.maxY,3)+' − ('+fmt(b.minY,3)+') = '+fmt(b.height)+' мм']:
+ ['Длина заготовки','Из суммы наружных размеров вычитаем поправки на гибы.',
+ fmt(d.segments.reduce((n,s)=>n+s.length,0),3)+' − '+fmt(total,3)+' = '+fmt(L,2)+' мм']
+ }
+ case 'partMassChip':{
+ const area=fp?.areaMm2>0?fp.areaMm2:L*width,rho=mat.density||7.85;
+ return ['Масса и площадь','Площадь металла × толщина × плотность ('+fmt(rho,3)+' г/см³).',
+ (fp?.areaMm2>0?'По контуру':fmt(L,2)+' × '+fmt(width,2))+' = '+fmt(area,2)+' мм²',
+ fmt(area,2)+' × '+fmt(t,2)+' × '+fmt(rho,3)+' / 1 000 000 = '+fmt(area*t*rho/1e6,4)+' кг']
+ }
+ case 'resForce':return peak?['Усилие пресса'+(peak.index>=0?' · Г'+(peak.index+1):''),'Максимум за одну операцию. Прочность '+rm+' МПа, длина гиба '+fmt(peak.length,2)+' мм. Последний множитель учитывает угол.',
+ '1,3 × '+rm+' × '+fmt(peak.length,2)+' × '+fmt(t,2)+'² / '+V+' × '+fmt(peak.factor,4)+' Н',
+ 'Делим на 9 806,65 Н/тс → '+$('resForce').textContent+'с']:['Усилие','Для расчёта нужна заготовка.'];
+ case 'resRadius':return ['Внутренний радиус','Оценка для воздушной гибки. V = '+V+' мм, толщина '+fmt(t,2)+' мм, прочность '+rm+' МПа.',
+ '0,156 × '+V+' × (8 × '+fmt(t,2)+' / '+V+')^(−0,2) × ('+rm+' / 400)^(0,15) ≈ '+fmt(R,3)+' мм'];
+ case 'resK':return ['K-фактор','Доля толщины от внутренней поверхности до нейтрального слоя. K определяется по таблице с линейной интерполяцией.',
+ 'Ri / S = '+fmt(R,4)+' / '+fmt(t,2)+' ≈ '+fmt(R/t,4)+' → K ≈ '+fmt(K,4),
+ 'Смещение: '+fmt(K,4)+' × '+fmt(t,2)+' ≈ '+fmt(K*t,3)+' мм'];
+ case 'resBD':{
+ const groups=new Map();
+ for(const b of g.bends)groups.set(b.BD,(groups.get(b.BD)||0)+1);
+ return ['Сумма вычетов','На каждом гибе из двух наружных отступов вычитаем длину дуги нейтрального слоя.','BD = 2 × OSSB − BA',
+ ...Array.from(groups,([bd,n])=>n+' × '+fmt(bd,4)+' мм'),'Σ BD = '+fmt(total,3)+' мм']
+ }
+ }
+}
+function refreshMetric(){
+ if(!metricAnchor||!last?.g)return;
+ const rect=metricAnchor.getBoundingClientRect();
+ if(!rect.width){hideMetric();return}
+ const [title,desc,...lines]=metricDetails(metricAnchor.lastElementChild.id);
+ metricTip.innerHTML='<strong>'+safe(title)+'</strong><p>'+safe(desc)+'</p>'+lines.map(l=>'<div>'+safe(l)+'</div>').join('');
+ metricTip.hidden=false;
+ metricTip.style.left=Math.max(8,Math.min(innerWidth-metricTip.offsetWidth-8,rect.left+(rect.width-metricTip.offsetWidth)/2))+'px';
+ metricTip.style.bottom=innerHeight-rect.top+9+'px';
+}
+function hideMetric(){
+ metricAnchor?.removeAttribute('aria-describedby');
+ metricAnchor?.setAttribute('aria-pressed','false');
+ metricAnchor=null;metricPinned=false;metricTip.hidden=true
+}
+function bindMetrics(){
+ metricTip=document.createElement('div');metricTip.id='metricTip';metricTip.role='tooltip';metricTip.hidden=true;shell.append(metricTip);
+ for(const el of $('metrics').children){
+ el.tabIndex=0;el.role='button';el.setAttribute('aria-pressed','false');
+ const show=(pin=false)=>{
+ if(metricPinned&&!pin)return;
+ hideMetric();metricPinned=pin;metricAnchor=el;
+ el.setAttribute('aria-pressed',String(pin));el.setAttribute('aria-describedby','metricTip');refreshMetric()
+ };
+ el.onpointerenter=e=>{if(e.pointerType==='mouse')show()};
+ el.onfocus=()=>show();
+ el.onblur=el.onpointerleave=()=>{if(!metricPinned&&metricAnchor===el)hideMetric()};
+ el.onclick=()=>metricPinned&&metricAnchor===el?hideMetric():show(true);
+ el.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();el.click()}}
+ }
+ document.addEventListener('pointerdown',e=>{if(!e.target.closest('#metrics,#metricTip'))hideMetric()});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&metricAnchor){hideMetric();e.stopPropagation()}},true);
+ window.addEventListener('resize',refreshMetric)
+}
+
 let previousIndex=-1;
-function sync(g,d,fp,L,messages){
- last={g,d,fp,L,messages};remember();dimKey='';
+function sync(g,d,fp,L,messages,peak,width){
+ last={g,d,fp,L,messages,peak,width};remember();dimKey='';
  if(prevMode!==S.mode){
  prevMode=S.mode;inspect=false;
  shell.dataset.phase=phase;
@@ -1240,11 +1363,11 @@ function sync(g,d,fp,L,messages){
  $('partMassChip').textContent=$('partMassChip').textContent.replace(/^⚖\s*/,'');
  all('[data-thickness]').forEach(el=>el.classList.toggle('active-preset',+el.dataset.thickness===g.S));
  for(const id of ['resLength','resForce','resRadius','resBD','resK','partMassChip'])$(id).textContent=$(id).textContent.replace(/(\d)\.(?=\d)/g,'$1,').replace(/\s*×\s*/g,' × ');
- renderDesign();if(view==='cut'||view==='split')section();syncViews();foldLabel();corners();refresh();
+ refreshMetric();renderDesign();if(view==='cut'||view==='split')section();syncViews();foldLabel();corners();refresh();
 }
 function start(){
- S.method="legacy";setupNext();bindHistory();S.sheetTree=T.createPresetTree('cassette');S.activePreset3D='cassette';
- S.manualDie=16;S.mode='box';S.selectedFaceId='root';linkDefaults();KB.app.setMode('box');
+ S.method="legacy";setupNext();bindMetrics();bindHistory();S.sheetTree=T.createPresetTree('cassette');S.activePreset3D='cassette';
+ S.manualDie=null;S.mode='box';S.selectedFaceId='root';linkDefaults();KB.app.setMode('box');
  $('design').classList.add('on');KB.three.fitView();baseline=snapshot();past.length=future.length=0;remember();
 }
 KB.workbench={toneTools,quickRender,ask,toast,previewDoc,animate,foldFrame,atFailure,beforeRedraw,start,sync,dimensions,markStep,queueRefresh,checkExport,saved:savedDoc,loaded,getLinks:()=>links,flip,fix,beginEdge};

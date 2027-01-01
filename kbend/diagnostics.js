@@ -44,6 +44,24 @@ function atFailure(){
  }
  drawStop(1);$('failure').scrollIntoView({block:'nearest'});requestAnimationFrame(()=>requestAnimationFrame(fitCurrent));return true
 }
+// Project annular sections in the same local axes as the sheet mesh.
+function drawBendSection(b,g,align,color,poly){
+ if(b.curRad<.005)return;
+ const m=new THREE.Matrix4().fromArray(align).multiply(new THREE.Matrix4().fromArray(b.edgeMatrix));
+ const point=(r,t,z)=>new THREE.Vector3(r*Math.sin(t),b.dir*(g.R+g.S/2-r*Math.cos(t)),z).applyMatrix4(m);
+ const half=b.edgeLength/2,n=Math.ceil(b.curRad*24);
+ const rim=r=>Array.from({length:n+1},(_,k)=>point(r,b.curRad*k/n,-half));
+ const end=rim(g.R).concat(rim(g.R+g.S).reverse());
+ const dx=m.elements[8]*b.edgeLength,dy=m.elements[9]*b.edgeLength;
+ if(Math.hypot(dx,dy)<1e-6){poly(end,color);return}
+ // Sweep the end section along the projected bend axis.
+ const far=end.map(p=>({x:p.x+dx,y:p.y+dy}));
+ if(Math.abs(m.elements[10])>1e-6){poly(end,color,.2);poly(far,color,.2)}
+ for(let j=0;j<end.length;j++){
+ const k=(j+1)%end.length;
+ poly([end[j],end[k],far[k],far[j]],color,.1,'none')
+ }
+}
 function drawStop(frac){
  resetTint();
  const f=diagnostic,{g,d}=last,i=f.bendIdx,res=S.simSolverResult;
@@ -94,6 +112,10 @@ function drawStop(frac){
  if(f.kind==='die_support')for(const x of [1,-1].map(s=>s*(g.V/2+3)))svg+=`<path d="M${x} -18v36" stroke="${red}" stroke-dasharray="2 2"/>`
  }
  if(box()&&kin){
+ for(const b of kin.bends){
+ const color=matches(b.childFaceId)||hit.label==='Гиб '+(b.bendIndex+1)?red:b.bendIndex===i||active(b.childFaceId)?blue:'#9cabc0';
+ drawBendSection(b,g,kin.alignMatrix,color,poly)
+ }
  for(const face of kin.faces.slice().sort((a,b)=>+matches(a.id)- +matches(b.id))){
  const color=matches(face.id)||f.kind==='die_support'&&active(face.id)?red:active(face.id)?blue:'#9cabc0';
  const {topQuad:a,botQuad:b}=face;
@@ -102,7 +124,35 @@ function drawStop(frac){
  }
  }else{
  const k=KB.solver.kinematics,profile=k.getKinematicProfile2D(g,d,formed,i??0,i==null?1:progress,k.computeCollisionKeepRegion(g));
- for(const s of profile.outlineSegments)poly([s.p1,s.p2].map(p=>({x:p.x*(f.partTurned?-1:1),y:p.y})),s.label===hit.label||hit.label?.startsWith(s.label+' ')||i==null&&[hit.segA,hit.segB].some(j=>s.label?.endsWith(' '+(j+1)))?red:blue)
+ // The profile solver orders both chains outwards from the active bend.
+ const segments=profile.outlineSegments,center=i??0,r=g.R+g.S/2;
+ const xy=p=>(f.partTurned?-p.x:p.x)+' '+(-p.y);
+ const arc=(a,b,radius,sweep,color)=>{
+ svg+='<path d="M'+xy(a)+' A'+radius+' '+radius+' 0 0 '+Number(!!sweep!==!!f.partTurned)+' '+xy(b)+'" fill="none" stroke="'+color+'" stroke-width="1.6" vector-effect="non-scaling-stroke"/>'
+ };
+ const left=segments[0].p1,right=segments[center+1].p1;
+ if(progress*g.bends[center].bendAngleDeg>.3)arc(left,right,r,false,blue);
+ else poly([left,right].map(p=>({x:f.partTurned?-p.x:p.x,y:p.y})),blue);
+ for(let j=0;j<segments.length;j++){
+ const s=segments[j],next=segments[j+1];
+ if(next&&j!==center){
+ const a=s.p2,b=next.p1;
+ if(Math.hypot(a.x-b.x,a.y-b.y)>1e-6){
+ svg+='<path d="M'+xy(a)+' L'+xy(b)+'" stroke="'+blue+'" vector-effect="non-scaling-stroke" stroke-width="1.6"/>'
+ }else{
+ const u=new THREE.Vector2(a.x-s.p1.x,a.y-s.p1.y),v=new THREE.Vector2(next.p2.x-b.x,next.p2.y-b.y);
+ const limit=Math.min(u.length(),v.length())/2;
+ u.normalize();v.normalize();
+ const tan=Math.tan(Math.acos(Math.max(-1,Math.min(1,u.dot(v))))/2);
+ const trim=Math.min(limit,r*tan);
+ if(trim>1e-6){
+ a.x-=u.x*trim;a.y-=u.y*trim;b.x+=v.x*trim;b.y+=v.y*trim;
+ arc(a,b,trim/tan,u.cross(v)<0,blue)
+ }
+ }
+ }
+ poly([s.p1,s.p2].map(p=>({x:p.x*(f.partTurned?-1:1),y:p.y})),s.label===hit.label||hit.label?.startsWith(s.label+' ')||i==null&&[hit.segA,hit.segB].some(j=>s.label?.endsWith(' '+(j+1)))?red:blue)
+ }
  }
  const minX=Math.min(...xs),minY=Math.min(...ys),w=Math.max(...xs)-minX,h=Math.max(...ys)-minY;
  if(hit.point&&frac===1)svg+=`<circle cx="${hit.point.x}" cy="${-hit.point.y}" r="${Math.max(w,h)*.03}" stroke="${red}" stroke-width="3" vector-effect="non-scaling-stroke" fill="white" fill-opacity=".4"/>`;

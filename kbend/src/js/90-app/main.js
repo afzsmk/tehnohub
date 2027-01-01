@@ -330,6 +330,7 @@
         var totalLen = flatPattern ? flatPattern.bbox.width : computeFlatLength(geom, dims);
         var totalBD = geom ? geom.bends.reduce(function (s, b) { return s + b.BD; }, 0) : 0;
 
+        var peak = null;
         var forceTon = 0;
         var forceKN = 0;
         var forcePerMeter = 0;
@@ -343,7 +344,7 @@
                     var fN = (1.3 * Rm * edgeL * geom.S * geom.S) / geom.V * factor;
                     var fKN = fN / 1000;
                     var fPerM = fKN / (edgeL / 1000);
-                    if (fKN > forceKN) forceKN = fKN;
+                    if (fKN > forceKN) { forceKN = fKN; peak = { index: bi, length: edgeL, factor: factor }; }
                     if (fPerM > forcePerMeter) forcePerMeter = fPerM;
                 }
                 forceTon = forceKN / 9.80665;
@@ -351,6 +352,7 @@
                 var L_mm = getBendLength();
                 var extAngles = getExternalAngles();
                 var maxFactor = extAngles.length > 0 ? Math.max.apply(null, extAngles.map(getAngleForceFactor)) : 1;
+                peak = { index: extAngles.map(getAngleForceFactor).indexOf(maxFactor), length: L_mm, factor: maxFactor };
                 var forceN = (1.3 * Rm * L_mm * geom.S * geom.S) / geom.V * maxFactor;
                 forceKN = forceN / 1000;
                 forceTon = forceKN / 9.80665;
@@ -365,7 +367,7 @@
         var needFit = S.resetViewOnSwitch || !S.firstDrawDone;
         syncFoldUI();
         drawBent(geom, dims, flatPattern, totalLen);
-        KB.workbench.sync(geom,dims,flatPattern,totalLen,messages);
+        KB.workbench.sync(geom,dims,flatPattern,totalLen,messages,peak,getBendLength());
 
         if (needFit) {
             ensureThree();

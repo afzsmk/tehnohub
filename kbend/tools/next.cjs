@@ -4,6 +4,17 @@ module.exports=async({p,click,wait,shot,put,lengths,assert,errors})=>{
  const status=async()=>p.evaluate(()=>{let r=KB.state.simSolverResult;return [r.isFeasible,r.sequence.length,r.failure,r.message]});
  const dl=async(s,yes=false)=>{const waitFor=p.waitForEvent('download');await click(s);if(yes)await click('#allow');return require('fs').readFileSync(await (await waitFor).path())};
  await p.setViewportSize({width:1366,height:768});await shot('laptop');
+ assert.equal(await p.evaluate(()=>KB.state.manualDie),null);
+ const label=()=>p.locator('#foldToggle').innerText().then(s=>s.trim());
+ assert.equal(await label(),'Развернуть');
+ for(const chip of await p.locator('#metrics>div').all()){
+ await chip.hover();
+ const tip=p.locator('#metricTip');
+ await tip.waitFor({state:'visible',timeout:3000});
+ const text=await tip.innerText();console.log(text);assert.doesNotMatch(text,/undefined|NaN|Infinity/);
+ await chip.click();await p.mouse.move(10,10);assert.ok(await tip.isVisible());
+ await p.keyboard.press('Escape');assert.ok(await tip.isHidden())
+ }
  await click('#release');await shot('flat');
  const data=await dl('#export',true),digest=require('crypto').createHash('sha256').update(data).digest('hex');
  console.log('DXF',digest);assert.equal(digest,'17bf6abb657d6efdfba2bbf8b6089e880311e933caf1975b42c755ded055584d');
@@ -25,7 +36,8 @@ module.exports=async({p,click,wait,shot,put,lengths,assert,errors})=>{
  if(KB.state.foldFactor===0||performance.now()-start>6000)resolve([KB.state.foldFactor,frames,ids.size,Math.round(performance.now()-start)]);else requestAnimationFrame(tick)
  }tick()})
  }));
- await click('#foldToggle');await wait(860);await ev('foldToggle');await shot('partial');await ev('foldToggle');await wait(2800);
+ assert.equal(await label(),'Свернуть');
+ await click('#foldToggle');await wait(860);assert.match(await label(),/Пауза/);await ev('foldToggle');await shot('partial');await ev('foldToggle');await wait(2800);
  await click('#save');await wait(250);await click('#library');await click('.profile-item');await click('#copyDoc');await shot('docs');await click('#close');
  await click('#modeProfileBtn');await ready();await shot('linear');await click('#flatViewBtn');await shot('linearFlat');
  console.log('done',errors);

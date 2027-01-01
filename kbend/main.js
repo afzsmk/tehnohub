@@ -1,6 +1,6 @@
 let previousIndex=-1;
-function sync(g,d,fp,L,messages){
- last={g,d,fp,L,messages};remember();dimKey='';
+function sync(g,d,fp,L,messages,peak,width){
+ last={g,d,fp,L,messages,peak,width};remember();dimKey='';
  if(prevMode!==S.mode){
  prevMode=S.mode;inspect=false;
  shell.dataset.phase=phase;
@@ -19,11 +19,11 @@ function sync(g,d,fp,L,messages){
  $('partMassChip').textContent=$('partMassChip').textContent.replace(/^⚖\s*/,'');
  all('[data-thickness]').forEach(el=>el.classList.toggle('active-preset',+el.dataset.thickness===g.S));
  for(const id of ['resLength','resForce','resRadius','resBD','resK','partMassChip'])$(id).textContent=$(id).textContent.replace(/(\d)\.(?=\d)/g,'$1,').replace(/\s*×\s*/g,' × ');
- renderDesign();if(view==='cut'||view==='split')section();syncViews();foldLabel();corners();refresh();
+ refreshMetric();renderDesign();if(view==='cut'||view==='split')section();syncViews();foldLabel();corners();refresh();
 }
 function start(){
- S.method="legacy";setupNext();bindHistory();S.sheetTree=T.createPresetTree('cassette');S.activePreset3D='cassette';
- S.manualDie=16;S.mode='box';S.selectedFaceId='root';linkDefaults();KB.app.setMode('box');
+ S.method="legacy";setupNext();bindMetrics();bindHistory();S.sheetTree=T.createPresetTree('cassette');S.activePreset3D='cassette';
+ S.manualDie=null;S.mode='box';S.selectedFaceId='root';linkDefaults();KB.app.setMode('box');
  $('design').classList.add('on');KB.three.fitView();baseline=snapshot();past.length=future.length=0;remember();
 }
 KB.workbench={toneTools,quickRender,ask,toast,previewDoc,animate,foldFrame,atFailure,beforeRedraw,start,sync,dimensions,markStep,queueRefresh,checkExport,saved:savedDoc,loaded,getLinks:()=>links,flip,fix,beginEdge};

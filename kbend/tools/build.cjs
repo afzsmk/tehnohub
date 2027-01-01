@@ -1,6 +1,6 @@
 const fs=require('fs');process.chdir(__dirname+'/..');
 const read=f=>fs.readFileSync(f,'utf8');
-const parts=['common','layout','design','drawing','process','motion','fast-frame','blueprint','diagnostics','catalog','guidance','visibility','workspace','main'];
+const parts=['common','layout','design','drawing','process','motion','fast-frame','blueprint','diagnostics','catalog','guidance','visibility','workspace','metrics','main'];
 const code='(function(KB){\n"use strict";\n'+parts.map(k=>read(k+'.js')).join('\n')+'\n})(window.KB);';
 new Function(code);
 fs.writeFileSync('workbench.js',code);
