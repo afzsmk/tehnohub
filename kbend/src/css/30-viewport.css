@@ -1,13 +1,9 @@
 /* K-Bend: переключатели вида, 3D-кнопки, коллизии и подсказки. */
-        .view-toggle { display: flex; gap: 0.5rem; margin-bottom: 0.5rem; }
-        .view-btn { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #a0b3cc; padding: 0.45rem 0.9rem; border-radius: 0.6rem; cursor: pointer; font-size: 0.85rem; font-weight: 500; transition: 0.2s; }
-        .view-btn.active { background: #2563eb; border-color: #2563eb; color: white; }
         .canvas-wrapper { flex: 1; position: relative; background: #060d16; border-radius: 0.8rem; overflow: hidden; min-height: 200px; }
         #webglCanvas { cursor: grab; }
         #webglCanvas:active { cursor: grabbing; }
         .sim-bar { cursor: default; user-select: none; -webkit-user-select: none; }
         .sim-bar button, .sim-bar input[type=range] { cursor: pointer; }
-        .canvas-wrapper svg#flatSvg { width: 100%; height: 100%; display: block; position: absolute; top:0; left:0; }
         .view-controls {
             position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
             display: flex; gap: 5px; z-index: 5;

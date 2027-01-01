@@ -17,7 +17,7 @@
 #techCardOverlay .tech-card-toolbar-fields label{color:#394e71}
 #techCardOverlay .tech-card-toolbar-fields input{background:#f5f8fe;color:#1a335a;border:1px solid #c8d6ed}
 }
-#studio #toolShortcut,#studio #toolset,#studio #relief,#studio #helpOverlay,#studio [hidden],#studio:not([data-view=plan]) #plan,#studio:not([data-stop]) #stopView{display:none!important}
+#studio #relief,#studio [hidden],#studio:not([data-view=plan]) #plan,#studio:not([data-stop]) #stopView{display:none!important}
 #studio #panel{overflow-x:hidden;padding-top:0}
 #studio #pair{display:grid;grid-template-columns:1fr 1fr;gap:6px;position:sticky;top:0;padding:14px 0 12px;z-index:5;background:white;border-bottom:1px solid var(--line);margin:0 0 14px}
 #studio #pair button{justify-content:space-between;font-size:13px;padding:7px;gap:4px;border:1px solid #d5deed;text-align:left;background:#f8faff}

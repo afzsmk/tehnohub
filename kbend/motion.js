@@ -84,6 +84,7 @@ function foldLabel(){
  const el=$('foldToggle');if(!el)return;
  const target=foldTarget(),label=run?'Пауза':target?'Свернуть':'Развернуть';
  el.innerHTML=(run?'<b>Ⅱ</b>':I(target?'up':'dn'))+label;
+ el.setAttribute('aria-label',label);
  el.title=run?'Приостановить движение':label+' деталь';
  el.classList.toggle('on',!!run);
 }
@@ -114,7 +115,6 @@ function animate(target){
  run=requestAnimationFrame(tick);foldLabel()
 }
 function bindMotion(){
- q('.fold-slider-lbl').outerHTML=btn('foldToggle','dn','Развернуть');
  $('foldProgressSlider').addEventListener('pointerdown',stopMotion);
  $('foldToggle').onclick=()=>run?stopMotion():animate(foldTarget());
  $('foldProgressSlider').oninput=e=>{stopMotion();prepareFold();const t=+e.target.value/100;goal=t<S.foldFactor?0:1;positionFold(t)};

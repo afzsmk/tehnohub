@@ -128,9 +128,6 @@
 
         S.method=profile.method||"legacy";var mat = profile.material || 'steel';
         document.getElementById('material').value = mat;
-        document.querySelectorAll('#materialPresets .mat-btn').forEach(function (b) {
-            b.classList.toggle('active-preset', b.dataset.material === mat);
-        });
 
         document.getElementById('thickness').value = profile.thickness || 2;
         document.getElementById('thicknessSlider').value = profile.thickness || 2;

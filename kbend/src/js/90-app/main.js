@@ -4,7 +4,6 @@
 
     var S = KB.state;
     var materialData = KB.core.constants.materialData;
-    var svg = document.getElementById('flatSvg');
     var redrawScheduled = false;
     var redrawDeferSolver = false;
 
@@ -55,7 +54,6 @@
             bendAngles: bendAngles
         });
         if (!geom) return null;
-        document.getElementById('resDieSelect').value = geom.V;
         return geom;
     }
 
@@ -97,16 +95,13 @@
         var bendLenGroup = document.getElementById('bendLengthGroup');
         var presets1DGroup = document.getElementById('presets1DGroup');
         var bendEditorEl = document.getElementById('bendEditor');
-        var treeEditorEl = document.getElementById('treeEditor');
 
         if (bendLenGroup) bendLenGroup.style.display = isBox ? 'none' : '';
         if (presets1DGroup) presets1DGroup.style.display = isBox ? 'none' : '';
         if (bendEditorEl) bendEditorEl.style.display = isBox ? 'none' : '';
-        if (treeEditorEl) treeEditorEl.style.display = isBox ? '' : 'none';
 
         if (isBox) {
             KB.ui.treeEditor.ensureTree();
-            KB.ui.treeEditor.render();
         } else {
             KB.ui.editor.render();
         }
@@ -124,8 +119,7 @@
             getBendLength: getBendLength,
             getThickness: getThickness,
             getDieV: function () {
-                var select = document.getElementById('resDieSelect');
-                return parseInt(select && select.value, 10) || 16;
+                return S.manualDie ?? KB.model.geometry.autoSelectDie(getMaterialKey(), getThickness());
             },
             focusSegmentInEditor: function (idx) {
                 KB.ui.editor.focusSegment(idx);
@@ -142,8 +136,7 @@
             },
             calculateGeometry: calculateGeometry,
             updateBendEditor: function () {
-                if (S.mode === 'box') KB.ui.treeEditor.render();
-                else KB.ui.editor.render();
+                if (S.mode !== 'box') KB.ui.editor.render();
             },
             redraw: redraw
         };
@@ -174,7 +167,6 @@
     function animateFoldTo(target){KB.workbench.animate(target)}
     function drawBent(geom, dims, flatPattern, totalLen) {
         if (!KB.three.isReady()) KB.three.init(getThreeContext());
-        svg.style.display = 'none';
         KB.three.showCanvas();
         KB.three.start();
 
@@ -379,9 +371,6 @@
         }
     }
 
-    function resetManualDie() {
-        S.manualDie = null;
-    }
 
     function bindGlobalEvents() {
         var btnProfile = document.getElementById('modeProfileBtn');
@@ -408,8 +397,6 @@
                 } else if (field && !isNaN(value) && field.indexOf('bendLen_') === 0 && S.sheetTree) {
                     var bendId = field.slice('bendLen_'.length);
                     KB.workbench.fix(bendId, Math.ceil(value));return;
-                    KB.ui.treeEditor.render();
-                    redraw();
                 }
             }
         });
@@ -424,15 +411,6 @@
             });
         });
 
-        document.querySelectorAll('#materialPresets .mat-btn').forEach(function (b) {
-            b.addEventListener('click', function () {
-                document.querySelectorAll('#materialPresets .mat-btn').forEach(function (x) { x.classList.remove('active-preset'); });
-                b.classList.add('active-preset');
-                document.getElementById('material').value = b.dataset.material;
-                // V is pinned until automatic selection is explicitly restored.
-                redraw();
-            });
-        });
 
         document.querySelectorAll('#profilePresets .preset-btn').forEach(function (b) {
             b.addEventListener('click', function () { KB.ui.editor.applyPreset(b.dataset.preset); });
@@ -486,15 +464,7 @@
             // V is pinned until automatic selection is explicitly restored.
             redraw();
         });
-        document.getElementById('resDieSelect').addEventListener('change', function (e) {
-            S.manualDie = parseInt(e.target.value, 10);
-            redraw();
-        });
-        document.getElementById('resPunchSelect').addEventListener('change', function (e) {
-            S.manualPunch = e.target.value;
-            redraw();
-        });
-        document.getElementById('btnExportDxf').addEventListener('click', exportToDXF);
+        document.getElementById('export').addEventListener('click', exportToDXF);
 
         document.addEventListener('keydown', function (e) {
             if (document.querySelector('dialog[open], #techCardOverlay.show') || (e.target.tagName === 'BUTTON' && e.key === ' ')) return;
@@ -503,8 +473,6 @@
                 if (S.mode === 'box' && S.sheetTree) {
                     e.preventDefault();
                     KB.workbench.flip(S.selectedBendIdx);return;
-                    KB.ui.treeEditor.render();
-                    redraw();
                 } else if (S.selectedBendIdx < S.bends.length) {
                     e.preventDefault();
                     S.bends[S.selectedBendIdx].direction *= -1;
@@ -580,17 +548,9 @@
             }
         });
         KB.ui.treeEditor.init({
-            scheduleRedraw: function () { scheduleRedraw(true); },
             redraw: redraw,
             showFinishedPart: function (skipRender) {
                 if (KB.simulation) KB.simulation.controller.showFinishedPart(skipRender);
-            }
-        });
-        KB.ui.flatView.init({
-            getBendLength: getBendLength,
-            onSelectBend: function (idx) {
-                if (S.mode === 'box') KB.ui.treeEditor.selectBend(idx);
-                else KB.ui.editor.selectBend(idx, false);
             }
         });
         KB.ui.profiles.init({
@@ -599,8 +559,7 @@
             getBendLength: getBendLength,
             setMode: setMode,
             onApplied: function () {
-                if (S.mode === 'box') KB.ui.treeEditor.render();
-                else KB.ui.editor.render();
+                if (S.mode !== 'box') KB.ui.editor.render();
                 redraw();
             }
         });

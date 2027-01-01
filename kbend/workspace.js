@@ -53,7 +53,7 @@ function setupNext(){
  $('issues').insertAdjacentHTML('beforebegin','<div id="failure"></div>');
  $('viewport').insertAdjacentHTML('beforeend','<section id="stopView"></section>');
  $('openDie').onclick=()=>catalog('die');$('openPunch').onclick=()=>catalog('punch');
- q('#studio header .line').prepend($('viewHelp'));$('viewHelp').innerHTML=I('help');$('viewHelp').title='Справка по детали · F1';$('viewHelp').onclick=openGuide;
+ $('viewHelp').innerHTML=I('help');$('viewHelp').title='Справка по детали · F1';$('viewHelp').onclick=openGuide;
  window.addEventListener('keydown',e=>{if(e.key==='F1'){e.preventDefault();if(!$('question').open&&!draft&&!q('#techCardOverlay.show'))openGuide()}if(e.key==='Escape'&&diagnostic&&!$('modal').open)leaveFailure()});
  for(const k of ['viewLabelsBtn','viewPunchBtn'])move(k,'actions');
  for(const k of ['farther','closer','fit'])move(k,'cam');

@@ -37,7 +37,7 @@ function catalog(tab){
  function render(){
  const die=tab==='die';
  $('catDie').classList.toggle('on',die);$('catPunch').classList.toggle('on',!die);
- const values=die?[null,...new Set([...$('resDieSelect').options].map(o=>+o.value).filter(x=>x>0))]:['auto','gooseneck','acute'];
+ const values=die?[null,...KB.core.constants.availableDies]:['auto','gooseneck','acute'];
  $('options').innerHTML=values.map((value,i)=>{
  const r=trial(die?value:v,die?p:value),name=die?(value?'V'+value:'Авто · V'+r.z.V):punchName(value);
  return `<button data-choice="${i}" class="${(die?v:p)===value?'on':''}">${profileIcon(tab,die?r.z.V:r.k,r.acute)}<span>${name}<small>${die?'Ri '+fmt(r.z.R,2)+' мм':(r.acute?'Матрица 60°':'Матрица 85°')}</small></span>${r.reason?'<small class="bad">'+safe(r.reason)+'</small>':''}</button>`

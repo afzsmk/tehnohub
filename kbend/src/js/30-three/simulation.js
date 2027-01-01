@@ -42,26 +42,8 @@
             statusText.textContent = res.message;
         }
 
-        var pSel = document.getElementById('resPunchSelect');
-        if (pSel) {
-            if (S.manualPunch && S.manualPunch !== 'auto') {
-                pSel.value = S.manualPunch;
-                pSel.options[0].textContent = 'Авто';
-            } else {
-                pSel.value = 'auto';
-                var chosenP = 'Гусёк';
-                if (res && res.sequence && res.sequence.length > 0) {
-                    var allAcute = res.sequence.every(function (s) { return s.punchType === 'acute'; });
-                    var allGoose = res.sequence.every(function (s) { return s.punchType === 'gooseneck'; });
-                    chosenP = allAcute ? 'Прямой' : (allGoose ? 'Гусёк' : 'Смеш.');
-                }
-                pSel.options[0].textContent = 'Авто (' + chosenP + ')';
-            }
-        }
 
-        if (S.mode === 'box' && KB.ui && KB.ui.treeEditor && typeof KB.ui.treeEditor.syncBadges === 'function') {
-            KB.ui.treeEditor.syncBadges();
-        }
+
     }
 
     function updateSolver(geom, dims, deferAsync) {

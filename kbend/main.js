@@ -11,11 +11,6 @@ function sync(g,d,fp,L,messages,peak,width){
  if(box()&&S.selectedBendIdx>=0&&phase==='design')inspect=true;
  alignSection()
  }
- $('autoDie').innerHTML=S.manualDie===null?'Автоподбор':I('lock')+'Закреплена';
- $('autoDie').classList.toggle('on',S.manualDie!==null);
- $('autoDie').title=S.manualDie===null?'Закрепить V'+g.V:'V'+g.V+' · вернуть автоподбор';
- $('toolShortcut').innerHTML=I(S.manualDie===null?'dials':'lock')+' V'+g.V+' · '+(S.manualDie===null?'Автоподбор':'Закреплена')+' '+I('down');
- $('resPunchSelect').value=S.manualPunch||'auto';
  $('partMassChip').textContent=$('partMassChip').textContent.replace(/^⚖\s*/,'');
  all('[data-thickness]').forEach(el=>el.classList.toggle('active-preset',+el.dataset.thickness===g.S));
  for(const id of ['resLength','resForce','resRadius','resBD','resK','partMassChip'])$(id).textContent=$(id).textContent.replace(/(\d)\.(?=\d)/g,'$1,').replace(/\s*×\s*/g,' × ');

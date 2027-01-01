@@ -1,3 +1,4 @@
+const reliefLabels={rect:'Прямой вырез',rect_relief:'Прямоугольная разгрузка',round:'Круглая разгрузка',miter45:'Скос 45°'};
 const names=['Борта','Отбортовки'],sides={top:'Верх',bottom:'Низ',left:'Слева',right:'Справа'};
 function family(d){return bends().filter(b=>b.depth===d&&(!d||b.side==='top'))}
 function group(d){return family(d).filter(b=>links[d]?.includes(b.bendId))}
@@ -10,7 +11,7 @@ const field=(key,num,title='',unit='мм',id='')=>{
 };
 function redraw(refit=false){
  if(C.currentStepIdx>=0)C.showFinishedPart(true);
- if(box())E.render();else KB.ui.editor.render();
+ if(!box()) KB.ui.editor.render();
  KB.app.redraw();if(refit)fit();
 }
 function editBend(b,patch){
@@ -79,8 +80,8 @@ function renderDesign(){
  $('general').classList.toggle('on',!inspect);$('faces').classList.toggle('on',inspect===true);$('sheet').classList.toggle('on',inspect==='sheet');
  const root=`<h3>Основание</h3><div class="pair">${field('width',r.width,'Ширина X','мм','widthX')}${field('length',r.length,'Глубина Y','мм','lengthY')}</div>`;
  const open=$('corners')?.open;
- const content=inspect==='sheet'?root+bendTable(a):!inspect?root+groupPanel(0)+groupPanel(1)+edgeList('root')+`<details id="corners" ${open?'open':''}><summary>${I('corner')} Угловой вырез <span>${safe($('treeReliefType').selectedOptions[0]?.textContent||'')}</span>${I('down')}</summary>
- <select id="relief">${$('treeReliefType').innerHTML}</select><div class="pair">${field('gap',rel.gap,'Зазор')}${rel.type==='rect'?'':field('radius',rel.radius,rel.type==='round'?'Радиус':'Размер')}</div></details>`:
+ const content=inspect==='sheet'?root+bendTable(a):!inspect?root+groupPanel(0)+groupPanel(1)+edgeList('root')+`<details id="corners" ${open?'open':''}><summary>${I('corner')} Угловой вырез <span>${safe(reliefLabels[rel.type]||'')}</span>${I('down')}</summary>
+ <select id="relief">${Object.entries(reliefLabels).map(([v,name])=>'<option value="'+v+'">'+name+'</option>').join('')}</select><div class="pair">${field('gap',rel.gap,'Зазор')}${rel.type==='rect'?'':field('radius',rel.radius,rel.type==='round'?'Радиус':'Размер')}</div></details>`:
  (b?detail(b):root+edgeList('root'))+`<div id="tree"><button data-index="-1" class="${b?'':'on'}">${I('base')}Основание <small>${r.width} × ${r.length}</small></button>${a.map((m,i)=>`<button data-index="${i}" class="${i===S.selectedBendIdx?'on':''}" style="padding-left:${8+Math.min(4,m.depth)*15}px"><em>Г${i+1}</em>${safe(m.label)} ${linked(m)?I('link'):''}<small>${m.flangeLength} ${m.direction>0?'↑':'↓'}</small></button>`).join('')}</div>`;
  const host=$('geometry');
  if(host.dataset.markup!==content){host.dataset.markup=content;host.innerHTML=content;if($('relief'))$('relief').value=rel.type;corners()}
@@ -141,7 +142,7 @@ function beginEdge(face,side){
  const newBr=T.addFlange(S.sheetTree,face,side,{length:20,angle:90,direction:1});
  if(!newBr)return;
  draft={prev,orig,idx:newBr.bendIndex};applying=true;
- all('#panel,#studio header,#studio footer,#studio .float,#toolShortcut').forEach(el=>el.inert=true);
+ all('#panel,#studio header,#studio footer,#studio .float').forEach(el=>el.inert=true);
  shell.classList.add('draft');E.selectBend(draft.idx);fit();
  pop($('scene').clientWidth/2,$('scene').clientHeight-126,`<div class="row"><strong>Новая полка · ${sides[side]}</strong>${btn('dismiss','x','','Отменить')}</div><div class="pair">${field('flangeLength.'+draft.idx,20,'Длина','мм','draftLen')}${field('angle.'+draft.idx,90,'Угол','°','draftAngle')}</div><div class="row">${btn('reverse','dn','Развернуть') }${btn('accept','check','Добавить')}</div>`);
  $('popup').oninput=e=>{if(draft&&e.target.checkValidity()&&e.target.value)applyValue(e.target.dataset.key,e.target.valueAsNumber)};

@@ -2,6 +2,7 @@
 (function (KB) {
     "use strict";
 
+    let explanation = '';
     function formatMass(massKg) {
         if (!(massKg > 0)) return '—';
         return massKg >= 1.0 ? (massKg.toFixed(2) + ' кг') : (Math.round(massKg * 1000) + ' г');
@@ -60,31 +61,28 @@
     }
 
     function renderTreeExplanation(geom, flatPattern) {
-        var expl = document.getElementById('explanation');
-        if (!expl) return;
         if (!geom || !flatPattern) {
-            expl.innerHTML = '';
+            explanation = '';
             return;
         }
         var bb = flatPattern.bbox;
         var lines = [];
-        lines.push('<span style="color:#60a5fa;font-weight:600;">Габарит 2D-развёртки:</span> <b style="color:#4ade80;">' + bb.width.toFixed(2) + ' × ' + bb.height.toFixed(2) + ' мм</b>');
-        lines.push('<span style="color:#a0b3cc;">Граней: ' + flatPattern.faces.length + ' · Гибов: ' + flatPattern.bendZones.length + ' · Вырез: ' + flatPattern.cornerRelief.type + ' (зазор ' + flatPattern.cornerRelief.gap + ' мм)</span>');
+        lines.push('Габарит 2D-развёртки: ' + bb.width.toFixed(2) + ' × ' + bb.height.toFixed(2) + ' мм');
+        lines.push('Граней: ' + flatPattern.faces.length + ' · Гибов: ' + flatPattern.bendZones.length + ' · Вырез: ' + flatPattern.cornerRelief.type + ' (зазор ' + flatPattern.cornerRelief.gap + ' мм)');
         var totalBD = geom.bends.reduce(function (s, b) { return s + b.BD; }, 0);
-        lines.push('<span style="color:#a0b3cc;">&Sigma; вычетов на гиб (BD): ' + totalBD.toFixed(2) + ' мм</span>');
-        expl.innerHTML = lines.join('<br>');
+        lines.push('Σ вычетов на гиб (BD): ' + totalBD.toFixed(2) + ' мм');
+        explanation = lines.join(' · ');
     }
 
     function renderExplanation(geom, dims, totalLen) {
-        var expl = document.getElementById('explanation');
         if (!geom || totalLen <= 0 || dims.segments.length === 0) {
-            expl.innerHTML = '';
+            explanation = '';
             return;
         }
         var bendGeom = geom.bends;
         var lines = [];
 
-        var formula = '<span style="color: #60a5fa; font-weight: 600;">L<sub>развёртки</sub> = </span>';
+        var formula = 'Lразвёртки = ';
         var parts = [];
         for (var i = 0; i < dims.segments.length; i++) {
             var leftOSSB = 0;
@@ -94,18 +92,18 @@
             var netLen = dims.segments[i].length - leftOSSB - rightOSSB;
             parts.push(netLen.toFixed(2));
             if (i < bendGeom.length) {
-                parts.push('<span style="color: #f59e0b;">BA' + (i + 1) + '(' + bendGeom[i].BA.toFixed(2) + ')</span>');
+                parts.push('BA' + (i + 1) + '(' + bendGeom[i].BA.toFixed(2) + ')');
             }
         }
-        formula += parts.join(' + ') + ' = <b style="color: #4ade80;">' + totalLen.toFixed(2) + ' мм</b>';
+        formula += parts.join(' + ') + ' = ' + totalLen.toFixed(2) + ' мм';
         lines.push(formula);
 
         var totalBD = bendGeom.reduce(function (sum, b) { return sum + b.BD; }, 0);
         var sumExt = dims.segments.reduce(function (sum, seg) { return sum + seg.length; }, 0);
-        lines.push('<br><span style="color: #a0b3cc;">&Sigma; внешних полок: ' + sumExt.toFixed(2) + ' мм</span>');
-        lines.push('<span style="color: #a0b3cc;">&Sigma; всех вычетов (BD): ' + totalBD.toFixed(2) + ' мм</span>');
+        lines.push('Σ внешних полок: ' + sumExt.toFixed(2) + ' мм');
+        lines.push('Σ всех вычетов (BD): ' + totalBD.toFixed(2) + ' мм');
 
-        expl.innerHTML = lines.join('<br>');
+        explanation = lines.join(' · ');
     }
 
     function renderInnerIndicators(geom, dims) {
@@ -133,7 +131,7 @@
     KB.ui = KB.ui || {};
     KB.ui.results = Object.freeze({
         render: render,
-        renderExplanation: renderExplanation,
+        explanation: () => explanation,
         renderInnerIndicators: renderInnerIndicators
     });
 })(window.KB = window.KB || {});

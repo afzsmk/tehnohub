@@ -694,7 +694,7 @@
         if (initialized) return;
         initialized = true;
 
-        var trigger = document.getElementById('btnTechCard');
+        var trigger = document.getElementById('card');
         if (trigger) trigger.addEventListener('click', function () { showTechCard(collectContext ? collectContext() : null); });
 
         var closeBtn = document.getElementById('techCardCloseBtn');

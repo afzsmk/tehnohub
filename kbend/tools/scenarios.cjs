@@ -8,7 +8,7 @@ module.exports=async({p,click,wait,shot,put,lengths,assert,errors})=>{
  await click('#undo');await click('#general');await wait(400);
  if(process.argv[2]!=='tail'){
  await click('#research');await shot('comparison');await p.selectOption('#compareV','22');await click('#close');
- assert.equal(await p.locator('#resDieSelect').inputValue(),'16');
+ assert.equal(await p.evaluate(()=>KB.app.calculateGeometry().V),16);
  await click('#calc');await click('#close');
  await click('#release');await wait(1500);await shot('flat');
  const pending=p.waitForEvent('download');await click('#export');await click('#allow');const data=require('fs').readFileSync(await (await pending).path());

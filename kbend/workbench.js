@@ -117,56 +117,197 @@ shell.innerHTML=`
 <header><div class="brand"><svg width="35" height="36" viewBox="0 0 36 36"><path fill="#244bea" d="M1 8 17 1v10L1 18Zm0 13 16-7 9 5-16 7Z"/><path fill="#1535ac" d="m10 26 16-7v9l-16 7Z"/><path fill="#548aff" d="M19 11V1l16 8v10Z"/></svg>K-BEND<span>STUDIO</span></div>
 ${btn('library','folder','','Библиотека деталей')}<input id="docName" aria-label="Название детали" value="ФК-01 · Фасадная кассета">
 <nav id="phases">${btn('design','cube','Конструкция')}${btn('check','tool','Гибка')}${btn('release','file','Выпуск')}</nav>
-<div class="line">${btn('undo','undo','','Отменить · Ctrl+Z')}${btn('redo','redo','','Повторить · Ctrl+Y')}<i></i>${btn('save','save','Сохранить')}</div></header>
+<div class="line"><button class="view-btn-3d help-btn" id="viewHelp" aria-label="Справка"></button>${btn('undo','undo','','Отменить · Ctrl+Z')}${btn('redo','redo','','Повторить · Ctrl+Y')}<i></i>${btn('save','save','Сохранить')}</div></header>
 <div id="space"><aside id="panel">
 <section id="constructor">
-<div id="modes"></div>
+<div id="modes">
+<button type="button" class="mode-switch-btn" id="modeBoxBtn">Объёмная деталь</button>
+<button type="button" class="mode-switch-btn active" id="modeProfileBtn">Профиль</button>
+</div>
 <div class="boxOnly"><div class="template"><span>${I('layers')}</span><select id="samples" aria-label="Шаблон"><option value="cassette">Фасадная кассета</option><option value="box">Коробочка</option><option value="tray_inward">Лоток внутрь</option><option value="lid_tabs">Крышка с ушками</option><option value="" disabled>Своя деталь</option></select>${btn('resetShape','undo','','Восстановить шаблон')}</div>
 <nav id="tabs">${btn('general','dials','Параметры')}${btn('faces','list','Грани')}<span id="count"></span>${btn('sheet','grid','','Таблица всех гибов')}</nav>
-<div id="geometry"></div></div><div id="linear"></div></section>
-<section id="process"><h2>Проверка гибки</h2><div id="issues"></div><div id="steps"></div><div id="statusWrap"></div></section>
+<div id="geometry"></div></div><div id="linear">
+<div class="input-group" id="presets1DGroup">
+            <div class="label-row">
+                <label>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                    Быстрые пресеты
+                </label>
+            </div>
+            <div class="preset-group" id="profilePresets">
+                <span class="preset-btn" data-preset="angle" title="Уголок">
+                    <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M6 4v14h14"/></svg>
+                </span>
+                <span class="preset-btn" data-preset="U" title="П-образный">
+                    <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M5 4v14h14V4"/></svg>
+                </span>
+                <span class="preset-btn" data-preset="Z" title="Z-зигзаг">
+                    <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 6h8v12h8"/></svg>
+                </span>
+                <span class="preset-btn" data-preset="korob" title="Короб">
+                    <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M14 4H5v14h14V9"/></svg>
+                </span>
+                <span class="preset-btn" data-preset="shlyapny" title="Шляпный">
+                    <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M2 18h5v-10h10v10h5"/></svg>
+                </span>
+                <span class="preset-btn" data-preset="shveller" title="Швеллер">
+                    <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M16 10V5H5v14h11v-5"/></svg>
+                </span>
+            </div>
+        </div>
+
+        <div id="bendEditor"></div>
+</div></section>
+<section id="process"><h2>Проверка гибки</h2><div id="issues"></div><div id="steps"></div><div id="statusWrap">
+<div class="sim-status" id="simStatus" title="Статус выполнимости детали">
+                    <span class="status-dot status-ok" id="simDot"></span>
+                    <span id="simStatusText">Расчёт...</span>
+                </div><div id="warningBox" class="warning"></div>
+</div></section>
 <section id="output"><h2>Выпуск детали</h2><div id="passport"></div>${btn('export','download','Скачать DXF') }${btn('card','file','Техкарта и печать')}${btn('log','ruler','Журнал замеров')}<p>Прототип. Проверьте геометрию, инструмент и программу до передачи в производство.</p></section>
-<section id="stock"><h3>Заготовка</h3><div id="matline"></div><div id="sliders"></div></section>
-<section id="toolset"><h3>Оснастка</h3><div id="dies"></div><div id="punches"></div></section>
+<section id="stock"><h3>Заготовка</h3><div id="matline">
+<label>Материал<select id="material">
+                <option value="steel">Сталь</option><option value="stainless">Нерж.</option>
+                <option value="aluminum">Алюм.</option><option value="copper">Медь</option>
+            </select></label><label>Толщина, мм<input type="number" id="thickness" value="2.0" step="0.1" min="0.5" max="7"></label>
+</div><div id="sliders">
+<input type="range" id="thicknessSlider" min="0.5" max="7" step="0.1" value="2.0">
+<div class="preset-group" id="thicknessPresets">
+                    <span class="preset-btn" data-thickness="1">1</span>
+                    <span class="preset-btn" data-thickness="1.5">1.5</span>
+                    <span class="preset-btn" data-thickness="2">2</span>
+                    <span class="preset-btn" data-thickness="3">3</span>
+                    <span class="preset-btn" data-thickness="4">4</span>
+                    <span class="preset-btn" data-thickness="5">5</span>
+                </div>
+<div class="input-group" id="bendLengthGroup">
+            <div class="label-row">
+                <label>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="10" width="18" height="4" rx="2"/><path d="M7 10v4M11 10v4M15 10v4"/></svg>
+                    Длина гиба L, мм
+                </label>
+            </div>
+            <div class="input-row">
+                <input type="number" id="bendLength" value="100" step="1" min="10" max="4050">
+                <input type="range" id="bendLengthSlider" min="10" max="4050" step="10" value="100">
+            </div>
+        </div>
+</div></section>
 </aside>
-<div id="scene"><div id="viewport"><div id="drawing"><svg id="dims"></svg></div><div id="sectionView"></div></div>
+<div id="scene"><div id="viewport"><div id="drawing"><svg id="dims"></svg><div class="canvas-wrapper" id="drawingArea"><!-- Индикатор коллизии -->
+            <div id="collisionBadge" class="collision-badge">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <span id="collisionText">Коллизия пуансона!</span>
+            </div>
+
+            <!-- Подсказка для пуансона -->
+            <div id="punchHint" class="punch-hint">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                <span>Выберите гиб для отображения пуансона</span>
+            </div></div></div><div id="sectionView"></div></div>
 <div id="views" class="float"></div>
 <div id="actions" class="float">${btn('measure','ruler','','Размеры')}${btn('fit','fit','','Вписать модель')}${btn('closer','more','','Приблизить')}${btn('farther','minus','','Отдалить')}</div>
 <div id="context"></div>
-<button id="toolShortcut"></button>
-<div id="cam" class="float"></div><div id="fold" class="float"></div>
-<div id="axis"></div><div id="player"></div>
+<div id="cam" class="float"><div class="view-controls">
+                <button class="view-btn-3d active" id="viewReset" title="Изометрия (45°)">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                        <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                        <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                    </svg>
+                    <span>Изо</span>
+                </button>
+                <button class="view-btn-3d" id="viewSide" title="Вид с торца (профиль сечения)">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 4 6 18 18 18"></polyline>
+                        <circle cx="6" cy="18" r="2.5"></circle>
+                    </svg>
+                    <span>Торец</span>
+                </button>
+                <button class="view-btn-3d" id="viewTop" title="Вид сверху">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect>
+                        <line x1="4" y1="12" x2="20" y2="12"></line>
+                        <line x1="12" y1="4" x2="12" y2="20"></line>
+                    </svg>
+                    <span>Сверху</span>
+                </button>
+
+                <button class="view-btn-3d punch-btn" id="viewPunchBtn" title="Показать/скрыть пуансон (P)">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M7 3h10v4l-4 8v6h-2v-6l-4-8V3z"/>
+                    </svg>
+                    <span>Пуансон</span>
+                </button>
+
+                <button class="view-btn-3d punch-flip-btn" id="viewPunchFlipBtn" title="Повернуть деталь на 180° вокруг вертикальной оси (F)" style="display:none;">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+                    </svg>
+                    <span>Поворот детали</span>
+                </button>
+
+                <button class="view-btn-3d" id="viewLabelsBtn" title="Показать подсказки на 3D">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                        <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                    </svg>
+                    <span>Метки</span>
+                </button></div></div><div id="fold" class="float"><div class="fold-slider-wrap" id="foldSliderWrap" title="Плавное сгибание / разгибание детали в 3D (0% = плоская развёртка, 100% = готовая деталь)">
+                ${btn('foldToggle','dn','Развернуть')}
+                <input type="range" id="foldProgressSlider" min="0" max="100" step="1" value="100">
+                <span class="fold-slider-val" id="foldProgressLabel">100%</span>
+            </div></div>
+<div id="axis"></div><div id="player">
+<div id="simBar" class="sim-bar">
+<div class="sim-divider"></div>
+                <div class="sim-controls">
+                    <button class="sim-btn" id="simPlayBtn" title="Запуск/Пауза симуляции процесса гибки">
+                        <svg id="simPlayIcon" viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                        <span id="simPlayLabel">Симуляция</span>
+                    </button>
+                    <button class="sim-btn sim-step-btn" id="simPrevBtn" title="Предыдущий шаг">◀</button>
+                    <span class="sim-step-text" id="simStepText">Готовая</span>
+                    <button class="sim-btn sim-step-btn" id="simNextBtn" title="Следующий шаг">▶</button>
+                    <button class="sim-btn active" id="simDoneBtn" title="Показать готовую согнутую деталь">Готовая</button>
+                    <button class="sim-btn" id="simResetBtn" title="Сбросить к плоской заготовке (развёртке)">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                    </button>
+                </div>
+                <div class="sim-divider"></div>
+                <!-- Ползунок хода и индикатор фазы -->
+                <div class="sim-scrubber-wrap">
+                    <input type="range" id="simScrubber" min="0" max="100" value="100" title="Шкала хода гибки (скраббер)">
+                    <span id="simPhaseText" class="sim-phase-text">Готовая деталь</span>
+                </div>
+                <div class="sim-divider"></div>
+                <!-- Выбор скорости воспроизведения -->
+                <div class="sim-speed-group" id="simSpeedGroup" title="Скорость симуляции">
+                    <button class="sim-speed-btn" data-speed="0.25">0.25x</button>
+                    <button class="sim-speed-btn" data-speed="0.5">0.5x</button>
+                    <button class="sim-speed-btn active" data-speed="1">1x</button>
+                    <button class="sim-speed-btn" data-speed="2">2x</button>
+                </div>
+            </div>
+</div>
 <div id="popup" hidden></div></div></div>
 <footer><button id="verdict"></button><div id="metrics"></div>${btn('calc','grid','Расчёт')}${btn('research','chart','Сравнение')}</footer>
 <dialog id="modal"><div class="title"><h2 id="modalName"></h2>${btn('close','x','','Закрыть')}</div><div id="modalBody"></div></dialog>
 <output hidden id="toast"></output>`;
-const legacy=q('.app');legacy.style.display='none';
 const move=(id,to)=>$(to).append($(id));
-['modeBoxBtn','modeProfileBtn'].forEach((id,i)=>{$(id).textContent=i?'Профиль':'Объёмная деталь';move(id,'modes')});
-['presets1DGroup','bendEditor'].forEach(id=>move(id,'linear'));
-$('matline').innerHTML='<label>Материал</label><label>Толщина, мм</label>';
-q('#matline label').append($('material'));$('material').style.display='';
-q('#matline label:last-child').append($('thickness'));
-['thicknessSlider','thicknessPresets','bendLengthGroup'].forEach(id=>move(id,'sliders'));
-$('dies').innerHTML='<label>Матрица</label><button id="autoDie"></button>';
-q('#dies label').append($('resDieSelect'));$('punches').innerHTML='<label>Пуансон</label>';
-q('#punches label').append($('resPunchSelect'));
 for(const [id,title] of [['resLength','Развёртка, мм'],['partMassChip','Масса / площадь'],['resForce','Усилие'],['resRadius','Ri, мм'],['resK','K-фактор'],['resBD','Σ BD, мм']]){
- const el=document.createElement('div');el.innerHTML='<small>'+title+'</small>';$('metrics').append(el);el.append($(id));
+ const el=document.createElement('div');el.innerHTML='<small>'+title+'</small>';$('metrics').append(el);const value=document.createElement(id==='partMassChip'?'div':'span');value.id=id;value.className=id==='partMassChip'?'part-mass-chip':'param-value';el.append(value);
 }
 for(const [id,k,name] of [['bentViewBtn','cube','3D'],['flatViewBtn','flat','Развёртка'],['cut','section','Сечение'],['split','split','2D + 3D']]){
- if(!$(id))$('views').insertAdjacentHTML('beforeend',btn(id,k,name));else{$(id).innerHTML=I(k)+name;move(id,'views')}
+ $('views').insertAdjacentHTML('beforeend',btn(id,k,name))
 }
-$('cam').append(q('.view-controls'));move('foldSliderWrap','fold');move('drawingArea','drawing');move('simBar','player');move('simStatus','statusWrap');move('warningBox','statusWrap');
-shell.append($('helpOverlay'));
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('helpOverlay').classList.contains('show'))click('closeHelpBtn')});
 const saved=q('.save-load-section');
 function modal(title,el){
  $('modalName').textContent=title;
  if(typeof el==='string')$('modalBody').innerHTML=el;else $('modalBody').replaceChildren(el);
  if(!$('modal').open)$('modal').showModal();
 }
-$('modal').onclose=()=>{legacy.append(saved);$('modalBody').replaceChildren();$('profileName').value=$('docName').value};
+$('modal').onclose=()=>{$('libraryStore').append(saved);$('modalBody').replaceChildren();$('profileName').value=$('docName').value};
 $('close').onclick=()=>$('modal').close();
 $('modal').onclick=e=>{if(e.target===$('modal'))$('modal').close()};
 $('library').onclick=()=>{$('profileName').value=$('docName').value;modal('Библиотека деталей',saved)};
@@ -181,16 +322,12 @@ $('profilePresets').addEventListener('click',e=>{
  const item=e.target.closest('[data-preset]');
  if(item)$('docName').value=docNames.profile=item.title||'Профиль';
 });
-$('export').onclick=()=>click('btnExportDxf');$('card').onclick=()=>click('btnTechCard');
 function loaded(p){
  links=p.links||{};inspect=false;$('docName').value=docNames[p.mode]=p.name;$('modal').close();phase='design';prevMode='';baseline=null;past.length=future.length=0;
  for(const id of ['design','check','release'])$(id).classList.toggle('on',id===phase);
  $('panel').scrollTop=0;
 }
 function savedDoc(){$('docName').value=$('profileName').value;toast('Деталь сохранена на этом устройстве')}
-$('autoDie').onclick=()=>{S.manualDie=S.manualDie===null?last.g.V:null;KB.app.redraw()};
-$('toolShortcut').onclick=()=>{$('toolset').scrollIntoView({block:'end'});$('resDieSelect').focus()};
-$('closer').onclick=()=>KB.three.zoom(.85);$('farther').onclick=()=>KB.three.zoom(1.18);
 const fit=()=>view==='plan'?resetPaper():view!=='cut'&&fitCurrent();
 $('fit').onclick=fit;$('measure').onclick=()=>{dimensionsOn=!dimensionsOn;dimKey='';$('measure').classList.toggle('on',dimensionsOn)};
 $('measure').classList.add('on');
@@ -202,7 +339,6 @@ function showView(name,adjust=true){
  if(adjust&&name!=='cut'&&name==='split')requestAnimationFrame(()=>requestAnimationFrame(fit));
 }
 $('cut').onclick=()=>showView('cut');$('split').onclick=()=>showView('split');
-for(const id of ['flatViewBtn','bentViewBtn'])$(id).onclick=()=>showView('3d',false);
 $('player').addEventListener('click',()=>{if(view==='cut')showView('3d')},true);
 function mode(p){
  leaveFailure();stopMotion();cancelDraft();closePop();
@@ -232,6 +368,7 @@ function template(){
 }
 $('samples').onchange=template;$('resetShape').onclick=async()=>{if(await ask('Вернуть размеры исходного шаблона?'))template()};
 
+const reliefLabels={rect:'Прямой вырез',rect_relief:'Прямоугольная разгрузка',round:'Круглая разгрузка',miter45:'Скос 45°'};
 const names=['Борта','Отбортовки'],sides={top:'Верх',bottom:'Низ',left:'Слева',right:'Справа'};
 function family(d){return bends().filter(b=>b.depth===d&&(!d||b.side==='top'))}
 function group(d){return family(d).filter(b=>links[d]?.includes(b.bendId))}
@@ -244,7 +381,7 @@ const field=(key,num,title='',unit='мм',id='')=>{
 };
 function redraw(refit=false){
  if(C.currentStepIdx>=0)C.showFinishedPart(true);
- if(box())E.render();else KB.ui.editor.render();
+ if(!box()) KB.ui.editor.render();
  KB.app.redraw();if(refit)fit();
 }
 function editBend(b,patch){
@@ -313,8 +450,8 @@ function renderDesign(){
  $('general').classList.toggle('on',!inspect);$('faces').classList.toggle('on',inspect===true);$('sheet').classList.toggle('on',inspect==='sheet');
  const root=`<h3>Основание</h3><div class="pair">${field('width',r.width,'Ширина X','мм','widthX')}${field('length',r.length,'Глубина Y','мм','lengthY')}</div>`;
  const open=$('corners')?.open;
- const content=inspect==='sheet'?root+bendTable(a):!inspect?root+groupPanel(0)+groupPanel(1)+edgeList('root')+`<details id="corners" ${open?'open':''}><summary>${I('corner')} Угловой вырез <span>${safe($('treeReliefType').selectedOptions[0]?.textContent||'')}</span>${I('down')}</summary>
- <select id="relief">${$('treeReliefType').innerHTML}</select><div class="pair">${field('gap',rel.gap,'Зазор')}${rel.type==='rect'?'':field('radius',rel.radius,rel.type==='round'?'Радиус':'Размер')}</div></details>`:
+ const content=inspect==='sheet'?root+bendTable(a):!inspect?root+groupPanel(0)+groupPanel(1)+edgeList('root')+`<details id="corners" ${open?'open':''}><summary>${I('corner')} Угловой вырез <span>${safe(reliefLabels[rel.type]||'')}</span>${I('down')}</summary>
+ <select id="relief">${Object.entries(reliefLabels).map(([v,name])=>'<option value="'+v+'">'+name+'</option>').join('')}</select><div class="pair">${field('gap',rel.gap,'Зазор')}${rel.type==='rect'?'':field('radius',rel.radius,rel.type==='round'?'Радиус':'Размер')}</div></details>`:
  (b?detail(b):root+edgeList('root'))+`<div id="tree"><button data-index="-1" class="${b?'':'on'}">${I('base')}Основание <small>${r.width} × ${r.length}</small></button>${a.map((m,i)=>`<button data-index="${i}" class="${i===S.selectedBendIdx?'on':''}" style="padding-left:${8+Math.min(4,m.depth)*15}px"><em>Г${i+1}</em>${safe(m.label)} ${linked(m)?I('link'):''}<small>${m.flangeLength} ${m.direction>0?'↑':'↓'}</small></button>`).join('')}</div>`;
  const host=$('geometry');
  if(host.dataset.markup!==content){host.dataset.markup=content;host.innerHTML=content;if($('relief'))$('relief').value=rel.type;corners()}
@@ -375,7 +512,7 @@ function beginEdge(face,side){
  const newBr=T.addFlange(S.sheetTree,face,side,{length:20,angle:90,direction:1});
  if(!newBr)return;
  draft={prev,orig,idx:newBr.bendIndex};applying=true;
- all('#panel,#studio header,#studio footer,#studio .float,#toolShortcut').forEach(el=>el.inert=true);
+ all('#panel,#studio header,#studio footer,#studio .float').forEach(el=>el.inert=true);
  shell.classList.add('draft');E.selectBend(draft.idx);fit();
  pop($('scene').clientWidth/2,$('scene').clientHeight-126,`<div class="row"><strong>Новая полка · ${sides[side]}</strong>${btn('dismiss','x','','Отменить')}</div><div class="pair">${field('flangeLength.'+draft.idx,20,'Длина','мм','draftLen')}${field('angle.'+draft.idx,90,'Угол','°','draftAngle')}</div><div class="row">${btn('reverse','dn','Развернуть') }${btn('accept','check','Добавить')}</div>`);
  $('popup').oninput=e=>{if(draft&&e.target.checkValidity()&&e.target.value)applyValue(e.target.dataset.key,e.target.valueAsNumber)};
@@ -604,7 +741,7 @@ function compare(){
  $('compareRows').innerHTML=table(['S, мм','Ri, мм','K','BA, мм','BD, мм','Развёртка, мм','Усилие, т'],values.map(v=>`<tr class="${v.S===g.S?'today':''}"><td>${fmt(v.S)}</td><td>${fmt(v.R,3)}</td><td>${fmt(v.K,3)}</td><td>${fmt(v.BA,3)}</td><td>${fmt(v.BD,3)}</td><td>${fmt(v.W,2)}${box()?' × '+fmt(v.H,2):''}</td><td>${fmt(v.F,2)}</td></tr>`).join(''));
 }
 $('research').onclick=()=>{
- modal('Сравнение толщин',`<div class="line"><strong>${$('material').selectedOptions[0].textContent}</strong><label>Матрица<select id="compareV">${$('resDieSelect').innerHTML}</select></label><label>Гиб для BA и BD<select id="compareBend">${bends().map((b,j)=>'<option value="'+j+'">Г'+(j+1)+' · '+safe(b.label||'Профиль')+'</option>').join('')}</select></label>${btn('toLog','ruler','Замеры')}</div><div id="charts"></div><div id="compareRows"></div>
+ modal('Сравнение толщин',`<div class="line"><strong>${$('material').selectedOptions[0].textContent}</strong><label>Матрица<select id="compareV">${KB.core.constants.availableDies.map(v=>'<option value="'+v+'">V'+v+'</option>').join('')}</select></label><label>Гиб для BA и BD<select id="compareBend">${bends().map((b,j)=>'<option value="'+j+'">Г'+(j+1)+' · '+safe(b.label||'Профиль')+'</option>').join('')}</select></label>${btn('toLog','ruler','Замеры')}</div><div id="charts"></div><div id="compareRows"></div>
  <p>Постоянная матрица и наружные размеры. Выделена текущая толщина. Результаты для исследования, без проверки применимости оснастки. Изменения здесь не влияют на деталь.</p>
  <details><summary>Как получены значения</summary>Модель рабочего K-Bend вычисляет Ri = 0,156 V · (8S / V)⁻⁰·² · (Rm / 400)⁰·¹⁵. При постоянном V показатель −0,2 приводит к снижению расчётного радиуса с ростом толщины. K интерполируется по Ri / S. BA = α · (Ri + K · S), BD = 2 · OSSB − BA. Поворот α дан в радианах. Модель не откалибрована по замерам Delem.</details>`);
  $('compareV').value=last.g.V;$('compareBend').value=Math.max(0,S.selectedBendIdx);$('compareV').onchange=$('compareBend').onchange=compare;
@@ -697,6 +834,7 @@ function foldLabel(){
  const el=$('foldToggle');if(!el)return;
  const target=foldTarget(),label=run?'Пауза':target?'Свернуть':'Развернуть';
  el.innerHTML=(run?'<b>Ⅱ</b>':I(target?'up':'dn'))+label;
+ el.setAttribute('aria-label',label);
  el.title=run?'Приостановить движение':label+' деталь';
  el.classList.toggle('on',!!run);
 }
@@ -727,7 +865,6 @@ function animate(target){
  run=requestAnimationFrame(tick);foldLabel()
 }
 function bindMotion(){
- q('.fold-slider-lbl').outerHTML=btn('foldToggle','dn','Развернуть');
  $('foldProgressSlider').addEventListener('pointerdown',stopMotion);
  $('foldToggle').onclick=()=>run?stopMotion():animate(foldTarget());
  $('foldProgressSlider').oninput=e=>{stopMotion();prepareFold();const t=+e.target.value/100;goal=t<S.foldFactor?0:1;positionFold(t)};
@@ -1080,7 +1217,7 @@ function catalog(tab){
  function render(){
  const die=tab==='die';
  $('catDie').classList.toggle('on',die);$('catPunch').classList.toggle('on',!die);
- const values=die?[null,...new Set([...$('resDieSelect').options].map(o=>+o.value).filter(x=>x>0))]:['auto','gooseneck','acute'];
+ const values=die?[null,...KB.core.constants.availableDies]:['auto','gooseneck','acute'];
  $('options').innerHTML=values.map((value,i)=>{
  const r=trial(die?value:v,die?p:value),name=die?(value?'V'+value:'Авто · V'+r.z.V):punchName(value);
  return `<button data-choice="${i}" class="${(die?v:p)===value?'on':''}">${profileIcon(tab,die?r.z.V:r.k,r.acute)}<span>${name}<small>${die?'Ri '+fmt(r.z.R,2)+' мм':(r.acute?'Матрица 60°':'Матрица 85°')}</small></span>${r.reason?'<small class="bad">'+safe(r.reason)+'</small>':''}</button>`
@@ -1154,7 +1291,7 @@ function openGuide(){
  <details><summary>Оснастка и опора</summary><p>Гусёк 85° работает в модели с матрицей 85°, прямой пуансон 26° с матрицей 60°. В острой матрице нет V50. Автоподбор ищет одну пару на весь маршрут. Явный выбор сохраняется при смене толщины. У короткой полки может не быть опоры на плечах матрицы.</p><p>${b?'Для Г'+(j+1)+' минимум по модели '+fmt(G.getMinFlange(g.V,g.S,a[j].angle,g.R,g.K),2)+' мм.':''}</p></details>
  <details><summary>Развёртка и чертёж</summary><p>«Развернуть» и «Свернуть» запускают движение. «Пауза» останавливает его. Наведите указатель на показатель внизу, чтобы увидеть расчёт. Щелчок закрепляет подсказку, Esc закрывает её. Процент можно задать вручную. «Развёртка» открывает векторный контур. Синий ↑ обозначает гиб вверх, оранжевый ↓ вниз. После угла указан номер операции. Настройки видимости рядом с камерой позволяют приглушить станок. Колесо меняет масштаб, перетаскивание смещает лист. Двойной щелчок возвращает к модели. Видимость слоёв не влияет на DXF.</p></details>
  <details><summary>Отказ и ограничения проверки</summary><p>В «Гибке» выберите «Показать причину». Красным выделяется участок, из-за которого попытка остановлена. Круг отмечает проверенную точку, если она известна. Пунктир у матрицы показывает требуемую опору. При отказе на подводе деталь может уже пересекать стол. Проверьте длину полки и разворот.</p><p>Проверяются дискретные положения модели. Если достигнут лимит поиска, возможны непроверенные маршруты. Отсутствие найденного порядка не доказывает невозможность изготовления. Контакт при отводе требует отдельной проверки. Симуляция использует углы готовой детали, без моделирования упругой деформации.</p></details>
- <details><summary>Формулы и метод расчёта</summary><p>Ri = 0,156 V · (8S / V)⁻⁰·² · (Rm / 400)⁰·¹⁵. При закреплённом V рост S снижает Ri из-за степени −0,2. K вычисляется далее по Ri / S. Проверьте тенденцию в «Сравнении».</p><p>Поворот β = 180° − угол между полками. Для совместимости с K-Bend α = β − поправка, для метода «Готовая деталь» α = β. В формулах α в радианах. BA = α · (Ri + K · S), OSSB = (Ri + S) · tan(α / 2), BD = 2 · OSSB − BA. Длина профиля равна сумме наружных длин за вычетом Σ BD.</p><p>Сейчас выбран метод «${g.method==='nominal'?'Готовая деталь':'Совместимость K-Bend'}». Изменить его можно в «Расчёте». Модель не откалибрована по замерам Delem. Журнал в «Выпуске» хранит результаты на устройстве.</p><p>${safe([...$('explanation').childNodes].map(n=>n.nodeName==='BR'?' · ':n.textContent).join('').replace(/(\d)\.(?=\d)/g,'$1,'))}</p></details>
+ <details><summary>Формулы и метод расчёта</summary><p>Ri = 0,156 V · (8S / V)⁻⁰·² · (Rm / 400)⁰·¹⁵. При закреплённом V рост S снижает Ri из-за степени −0,2. K вычисляется далее по Ri / S. Проверьте тенденцию в «Сравнении».</p><p>Поворот β = 180° − угол между полками. Для совместимости с K-Bend α = β − поправка, для метода «Готовая деталь» α = β. В формулах α в радианах. BA = α · (Ri + K · S), OSSB = (Ri + S) · tan(α / 2), BD = 2 · OSSB − BA. Длина профиля равна сумме наружных длин за вычетом Σ BD.</p><p>Сейчас выбран метод «${g.method==='nominal'?'Готовая деталь':'Совместимость K-Bend'}». Изменить его можно в «Расчёте». Модель не откалибрована по замерам Delem. Журнал в «Выпуске» хранит результаты на устройстве.</p><p>${safe(KB.ui.results.explanation().replace(/(\d)\.(?=\d)/g,'$1,'))}</p></details>
  <details><summary>Клавиши и хранение</summary><p>F1 открывает справку. P показывает оснастку, F разворачивает деталь у пуансона, D или пробел меняет направление выбранного гиба. Ctrl+S сохраняет деталь в библиотеке этого браузера. Каждая версия Studio использует отдельное хранилище.</p></details></div>`);
  for(const [id,fn] of Object.entries({guideRoute:()=>mode('check'),guideTools:()=>catalog('die'),guideCalc:()=>click('calc')}))$(id).onclick=()=>{if(id==='guideRoute')$('modal').close();fn()}
 }
@@ -1254,7 +1391,7 @@ function setupNext(){
  $('issues').insertAdjacentHTML('beforebegin','<div id="failure"></div>');
  $('viewport').insertAdjacentHTML('beforeend','<section id="stopView"></section>');
  $('openDie').onclick=()=>catalog('die');$('openPunch').onclick=()=>catalog('punch');
- q('#studio header .line').prepend($('viewHelp'));$('viewHelp').innerHTML=I('help');$('viewHelp').title='Справка по детали · F1';$('viewHelp').onclick=openGuide;
+ $('viewHelp').innerHTML=I('help');$('viewHelp').title='Справка по детали · F1';$('viewHelp').onclick=openGuide;
  window.addEventListener('keydown',e=>{if(e.key==='F1'){e.preventDefault();if(!$('question').open&&!draft&&!q('#techCardOverlay.show'))openGuide()}if(e.key==='Escape'&&diagnostic&&!$('modal').open)leaveFailure()});
  for(const k of ['viewLabelsBtn','viewPunchBtn'])move(k,'actions');
  for(const k of ['farther','closer','fit'])move(k,'cam');
@@ -1355,11 +1492,6 @@ function sync(g,d,fp,L,messages,peak,width){
  if(box()&&S.selectedBendIdx>=0&&phase==='design')inspect=true;
  alignSection()
  }
- $('autoDie').innerHTML=S.manualDie===null?'Автоподбор':I('lock')+'Закреплена';
- $('autoDie').classList.toggle('on',S.manualDie!==null);
- $('autoDie').title=S.manualDie===null?'Закрепить V'+g.V:'V'+g.V+' · вернуть автоподбор';
- $('toolShortcut').innerHTML=I(S.manualDie===null?'dials':'lock')+' V'+g.V+' · '+(S.manualDie===null?'Автоподбор':'Закреплена')+' '+I('down');
- $('resPunchSelect').value=S.manualPunch||'auto';
  $('partMassChip').textContent=$('partMassChip').textContent.replace(/^⚖\s*/,'');
  all('[data-thickness]').forEach(el=>el.classList.toggle('active-preset',+el.dataset.thickness===g.S));
  for(const id of ['resLength','resForce','resRadius','resBD','resK','partMassChip'])$(id).textContent=$(id).textContent.replace(/(\d)\.(?=\d)/g,'$1,').replace(/\s*×\s*/g,' × ');

@@ -83,28 +83,3 @@
         .sim-phase-text {
             font-size: 0.7rem; color: #94a3b8; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
-
-        .help-overlay {
-            position: absolute;
-            bottom: 70px; 
-            right: 12px;
-            width: 340px;
-            max-height: calc(100% - 85px);
-            overflow-y: auto;
-            background: rgba(15, 23, 35, 0.9);
-            backdrop-filter: blur(15px);
-            border: 1px solid rgba(255,255,255,0.1);
-            border-radius: 12px;
-            padding: 16px;
-            z-index: 10;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.6);
-            color: #b4c6e0;
-            font-size: 13px;
-            line-height: 1.6;
-            display: none;
-        }
-        .help-overlay::-webkit-scrollbar { width: 4px; }
-        .help-overlay::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 2px; }
-        .help-overlay.show { display: block; animation: fadeIn 0.2s ease-out; }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-
