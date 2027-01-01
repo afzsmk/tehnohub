@@ -77,6 +77,14 @@
 
         var opts = options || {};
         var manualPunch = opts.manualPunch || 'auto';
+        // В дереве одна пара инструментов применяется ко всей последовательности.
+        var modesToTry = manualPunch === 'auto' ? ['gooseneck', 'acute'] : [manualPunch];
+        var problem;
+        modesToTry = modesToTry.filter(function (mode) {
+            problem = KB.model.geometry.angleProblem(geom, bends, mode === 'acute' ? 60 : 85);
+            return !problem;
+        });
+        if (!modesToTry.length) return { isFeasible: false, sequence: [], failure:{kind:'angle',bendIdx: +(problem.match(/Гиб (\d+)/)||[0,1])[1]-1}, message: problem };
         var numBends = bends.length;
         var targetBendDegs = new Array(numBends);
         for (var i = 0; i < numBends; i++) {
@@ -91,7 +99,7 @@
                 return {
                     isFeasible: false,
                     sequence: [],
-                    message: 'Самопересечение граней: ' + finalSelfHit.label
+                    failure:{kind:'self',...finalSelfHit},message: 'Самопересечение граней: ' + finalSelfHit.label
                 };
             }
         }
@@ -110,7 +118,7 @@
         }
 
         var stepMemo = new Map();
-        var stepComputations = 0;
+        var stepComputations = 0, exhausted = false;
 
         function computeStep(mode, mask, prevYaw, bIdx) {
             var key = mode + '|' + mask + '|' + prevYaw + '|' + bIdx;
@@ -144,7 +152,10 @@
                 turnOrder = [true, false];
             }
 
-            var bestCandidate = null;
+            var bestCandidate = null, failure = null;
+            function capture(hit,turn,punchType,stage,progress,offset,prior,plan){
+                failure={kind:hit.tool||'sections',hit,bendIdx:bIdx,partTurned:turn,punchType,stage,progress,offset,prior,punchPlan:plan||null};
+            }
             var cleanFound = false;
             var failReason = '';
 
@@ -185,7 +196,7 @@
                     };
 
                     var punchPlan = punchSegments.selectPunchSegments(kinEnd.activeEdgeLength || bInfo.edgeLength, mergedWin);
-                    if (!punchPlan.ok) {
+                    if (!punchPlan.ok) { capture({tool:"sections",label:punchPlan.reason},turn,pType,"plan",0,35,null,punchPlan);
                         failReason = bInfo.label + ': ' + (punchPlan.reason || 'не удаётся подобрать секции пуансона');
                         continue;
                     }
@@ -197,7 +208,7 @@
                         var resA = kin3D.checkTreeCollision3D(kinStart, geom, punchPlan, pType, isAcuteTool, approachOffsets[ao]);
                         if (resA.collides) {
                             stepOk = false;
-                            rememberFailure(resA);
+                            capture(resA,turn,pType,"approach",0,approachOffsets[ao],ao?[0,approachOffsets[ao-1]]:null,punchPlan);rememberFailure(resA);
                             break;
                         }
                     }
@@ -211,7 +222,7 @@
                             var resB = kin3D.checkTreeCollision3D(kinCur, geom, punchPlan, pType, isAcuteTool, 0);
                             if (resB.collides) {
                                 stepOk = false;
-                                rememberFailure(resB);
+                                capture(resB,turn,pType,"bend",pr,0,[(sm-1)/samples,0],punchPlan);rememberFailure(resB);
                                 break;
                             }
                         }
@@ -227,7 +238,7 @@
                             withdrawalCollision = true;
                         } else if (resW.collides) {
                             stepOk = false;
-                            rememberFailure(resW);
+                            capture(resW,turn,pType,"withdraw",1,wOff,[1,35*(wo-1)/4],punchPlan);rememberFailure(resW);
                             break;
                         }
                     }
@@ -263,7 +274,7 @@
 
             var entry = bestCandidate
                 ? { feasible: true, candidate: bestCandidate, failReason: '' }
-                : { feasible: false, candidate: null, failReason: failReason || (bInfo.label + ': не найдено безопасное положение') };
+                : { feasible: false, candidate: null, failure, failReason: failReason || (bInfo.label + ': не найдено безопасное положение') };
             stepMemo.set(key, entry);
             return entry;
         }
@@ -287,13 +298,10 @@
             };
         }
 
-        var modesToTry = manualPunch === 'gooseneck' ? ['gooseneck']
-            : (manualPunch === 'acute' ? ['acute'] : ['gooseneck', 'acute']);
-
         var heuristicOrders = buildHeuristicOrders(bends);
         var bestSeq = null;
         var bestScore = -1;
-        var worstFailReason = '';
+        var worstFailReason = "", rejected = null;
 
         // 1. Быстрые эвристические проходы ("от листьев к корню")
         for (var m = 0; m < modesToTry.length; m++) {
@@ -312,7 +320,8 @@
                         failed = true;
                         if (step > bestScore) {
                             bestScore = step;
-                            bestSeq = seq;
+                            bestSeq = seq.slice();
+                            rejected = st.failure || {kind:'angle',bendIdx:bIdx};
                             worstFailReason = st.failReason;
                         }
                         break;
@@ -358,7 +367,7 @@
 
                     for (var ci = 0; ci < cands.length; ci++) {
                         if (stepComputations - dfsStart >= STEP_BUDGET) {
-                            aborted = true;
+                            aborted = true; exhausted = true;
                             return null;
                         }
                         var bIdx = cands[ci];
@@ -383,7 +392,8 @@
         return {
             isFeasible: false,
             sequence: bestSeq || [],
-            message: worstFailReason ? ('Невыполнима (' + worstFailReason + ')') : 'Коллизия инструмента'
+            failure:rejected, incomplete:exhausted||numBends>13,
+            message: (exhausted||numBends>13) ? ('Достигнут предел поиска. '+worstFailReason) : worstFailReason ? ('Невыполнима (' + worstFailReason + ')') : 'Коллизия инструмента'
         };
     }
 

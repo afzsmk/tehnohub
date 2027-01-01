@@ -11,6 +11,10 @@
             return { isFeasible: true, sequence: [], message: 'Нет гибов' };
         }
 
+        const forced=options?.manualPunch;
+        const angleError=type=>KB.model.geometry.angleProblem(geom,dims.bends,type==='acute'?60:85);
+        const problem=forced&&forced!=='auto'?angleError(forced):(angleError('gooseneck')&&angleError('acute'));
+        if (problem) return { isFeasible: false, sequence: [], failure:{kind:'angle',bendIdx: +(problem.match(/Гиб (\d+)/)||[0,1])[1]-1}, message: problem };
         const opts = options || {};
         const manualPunch = opts.manualPunch || 'auto';
 
@@ -74,7 +78,7 @@
         if (finalSelfHit && finalSelfHit.collides) {
             return {
                 isFeasible: false,
-                sequence: [],
+                sequence: [], failure:{kind:"self",...finalSelfHit},
                 message: 'Самопересечение полок: ' + finalSelfHit.label
             };
         }
@@ -98,7 +102,7 @@
 
         // Счётчик реально вычисленных шагов. Используется лимитом резервного
         // поиска, чтобы время расчёта не зависело от машины.
-        let stepComputations = 0;
+        let stepComputations = 0, exhausted = false;
 
         function computeStep(mode, mask, previousTurned, bIdx) {
             const key = mode + '|' + mask + '|' + (previousTurned ? 1 : 0) + '|' + bIdx;
@@ -137,7 +141,10 @@
                 // детали, чтобы не менять пуансон посреди детали.
                 pTypes = (bAngle < 85) ? ['acute'] : ['gooseneck', 'acute'];
             }
-            let bestCandidate = null;
+            let bestCandidate = null, failure = null;
+            function capture(hit,turn,punchType,stage,progress,offset,prior,plan){
+                failure={kind:hit.tool||'sections',hit,bendIdx:bIdx,partTurned:turn,punchType,stage,progress,offset,prior,punchPlan:plan||null};
+            }
             let cleanCandidateFound = false;
             let failReason = '';
 
@@ -158,7 +165,7 @@
                         const res = checkAt(0, turn, pType, offset);
                         if (res.collides) {
                             stepOk = false;
-                            rememberFailure(res);
+                            capture(res,turn,pType,"approach",0,offset,offset===35?null:[0,offset+8.75]);rememberFailure(res);
                             break;
                         }
                     }
@@ -170,7 +177,7 @@
                             const res = checkAt(progress, turn, pType, 0);
                             if (res.collides) {
                                 stepOk = false;
-                                rememberFailure(res);
+                                capture(res,turn,pType,"bend",progress,0,[Math.max(0,(sample-1)/sampleCount),0]);rememberFailure(res);
                                 break;
                             }
                         }
@@ -185,7 +192,7 @@
                             withdrawalCollision = true;
                         } else if (res.collides) {
                             stepOk = false;
-                            rememberFailure(res);
+                            capture(res,turn,pType,"withdraw",1,offset,[1,offset-5]);rememberFailure(res);
                             break;
                         }
                     }
@@ -205,7 +212,7 @@
 
             const entry = bestCandidate
                 ? { feasible: true, candidate: bestCandidate, failReason: '' }
-                : { feasible: false, candidate: null, failReason: failReason || `Гиб ${bIdx + 1}: не найдено безопасное положение детали` };
+                : { feasible: false, candidate: null, failure, failReason: failReason || `Гиб ${bIdx + 1}: не найдено безопасное положение детали` };
             stepMemo.set(key, entry);
             return entry;
         }
@@ -269,7 +276,7 @@
 
                 for (const bIdx of candidates) {
                     if (stepComputations - fallbackStartComputations >= FALLBACK_STEP_BUDGET) {
-                        aborted = true;
+                        aborted = true; exhausted = true;
                         return null;
                     }
                     const st = computeStep(mode, mask, previousTurned, bIdx);
@@ -298,7 +305,7 @@
 
         let bestSeq = null;
         let bestScore = -1;
-        let worstFailReason = '';
+        let worstFailReason = "", rejected = null;
 
         let modesToTry = [];
         if (manualPunch === 'gooseneck') {
@@ -310,7 +317,7 @@
             // чтобы оператор не тратил время на смену пуансона посреди
             // детали. Режимы проверяются для всей детали, а не для каждого
             // гиба по отдельности.
-            modesToTry = ['gooseneck', 'acute'];
+            modesToTry = ['gooseneck', 'acute'].filter(k=>!angleError(k));
         }
 
         // Сначала эвристики для всех режимов: если порядок находится ими,
@@ -331,7 +338,8 @@
                         failReason = st.failReason;
                         if (step > bestScore) {
                             bestScore = step;
-                            bestSeq = seq;
+                            bestSeq = seq.slice();
+                            rejected = st.failure || {kind:'angle',bendIdx:bIdx};
                             worstFailReason = failReason;
                         }
                         break;
@@ -367,7 +375,8 @@
         return {
             isFeasible: false,
             sequence: bestSeq || [],
-            message: worstFailReason ? `Невыполнима (${worstFailReason})` : 'Коллизия инструмента'
+            failure:rejected, incomplete:exhausted||numBends>13,
+            message: (exhausted||numBends>13) ? ('Достигнут предел поиска. '+worstFailReason) : worstFailReason ? `Невыполнима (${worstFailReason})` : 'Коллизия инструмента'
         };
     }
 

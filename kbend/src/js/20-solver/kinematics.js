@@ -475,7 +475,7 @@
 
         const S = geom.S;
         const V = geom.V;
-        const isAcute = dims.bends[activeBendIdx].angle < 85;
+        const isAcute = punchTypeOverride ? punchTypeOverride==='acute' : dims.bends[activeBendIdx].angle < 85;
         const punchType = punchTypeOverride || (isAcute ? 'acute' : 'gooseneck');
         const punchPoly = toolGeometry.getPunchPolygon(punchType);
         const punchIdx = getPolygonIndexCache(punchPoly);
@@ -496,7 +496,7 @@
             const py = pt.y - offset;
 
             if (py >= 144 && px >= -35 && px <= 35) {
-                return { collides: true, tool: 'ram', label: pt.label };
+                return { collides: true, tool: 'ram', label: pt.label, point:{x:px,y:pt.y} };
             }
 
             if (!pt.skipPunch) {
@@ -505,7 +505,7 @@
                         // Касание (глубокое внедрение) не блокирует гибку,
                         // настоящее внедрение — блокирует.
                         if (distanceToPolygonBoundary(px, py, punchIdx) > punchContactTolerance(S)) {
-                            return { collides: true, tool: 'punch', label: pt.label };
+                            return { collides: true, tool: 'punch', label: pt.label, point:{x:px,y:pt.y} };
                         }
                     }
                 }
@@ -513,7 +513,7 @@
 
             const dy = pt.y + S;
             if (dy <= dieBaseY && px >= -35 && px <= 35) {
-                return { collides: true, tool: 'bed', label: pt.label };
+                return { collides: true, tool: 'bed', label: pt.label, point:{x:px,y:pt.y} };
             }
 
             const inDieGroove = pt.isWorkZone && (px >= -(halfV + 1.5) && px <= halfV + 1.5) && (dy >= -20 && dy <= 1.5);
@@ -521,7 +521,7 @@
             if (!inDieGroove && !isRestingOnDieTop) {
                 if (px >= dbMinX && px <= dbMaxX && dy >= dbMinY && dy <= dbMaxY) {
                     if (pointInPolygonIndexed(px, dy, dieIdx)) {
-                        return { collides: true, tool: 'die', label: pt.label };
+                        return { collides: true, tool: 'die', label: pt.label, point:{x:px,y:pt.y} };
                     }
                 }
             }

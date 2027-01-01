@@ -46,6 +46,9 @@
         var tree = ensureTree();
         if (!treeModel.findFace(tree, faceId)) faceId = 'root';
         S.selectedFaceId = faceId;
+        var bend = treeModel.listBends(tree).find(function (b) {return b.childFaceId === faceId;});
+        S.selectedBendIdx = bend ? bend.bendIndex : -1;
+        S.selectedBendId = bend ? bend.bendId : null;
         render();
         callbacks.redraw();
     }
@@ -121,14 +124,14 @@
         // 2. Основание (дно) и угловая разгрузка
         var sizeLabel = relief.type === 'round' ? 'Радиус разгр., мм' : (relief.type === 'rect_relief' ? 'Размер выреза, мм' : 'Катет скоса, мм');
         var radiusField = (relief.type !== 'rect')
-            ? '<div class="tree-field"><label>' + sizeLabel + '</label><input type="number" id="treeReliefRadius" value="' + relief.radius + '" min="0.5" max="15" step="0.5"></div>'
+            ? '<div class="tree-field"><label>' + sizeLabel + '</label><input type="number" id="treeReliefRadius" value="' + relief.radius + '" min="0.5" max="25" step="0.5"></div>'
             : '';
 
         html += '<div class="tree-card">' +
             '<div class="tree-card-title"><span>Основание (дно) и углы</span><span>' + tree.root.width + ' × ' + tree.root.length + ' мм</span></div>' +
             '<div class="tree-grid-2">' +
-                '<div class="tree-field"><label>Ширина X, мм</label><input type="number" id="treeRootW" value="' + tree.root.width + '" min="20" max="4000" step="1"></div>' +
-                '<div class="tree-field"><label>Глубина Y, мм</label><input type="number" id="treeRootL" value="' + tree.root.length + '" min="20" max="4000" step="1"></div>' +
+                '<div class="tree-field"><label>Ширина X, мм</label><input type="number" id="treeRootW" value="' + tree.root.width + '" min="10" max="4050" step="1"></div>' +
+                '<div class="tree-field"><label>Глубина Y, мм</label><input type="number" id="treeRootL" value="' + tree.root.length + '" min="10" max="4050" step="1"></div>' +
                 '<div class="tree-field"><label>Угловой вырез</label>' +
                     '<select id="treeReliefType">' +
                         '<option value="rect"' + (relief.type === 'rect' ? ' selected' : '') + '>Прямой вырез</option>' +
@@ -189,12 +192,12 @@
                 '</div>' +
                 '<div class="tree-bend-meta">' +
                     '<span>Высота:</span>' +
-                    '<input type="number" data-tree-len="' + b.bendId + '" value="' + b.flangeLength + '" min="6" max="500" step="1">' +
+                    '<input type="number" data-tree-len="' + b.bendId + '" value="' + b.flangeLength + '" min="6" max="2000" step="1">' +
                     '<span>Угол:</span>' +
                     '<input type="number" data-tree-angle="' + b.bendId + '" value="' + b.angle + '" min="60" max="170" step="1">' +
                     '<span>Отст. Л/П:</span>' +
-                    '<input type="number" data-tree-inL="' + b.bendId + '" value="' + (b.branch.insetLeft || 0) + '" min="0" max="200" step="1" title="Подрезка слева, мм">' +
-                    '<input type="number" data-tree-inR="' + b.bendId + '" value="' + (b.branch.insetRight || 0) + '" min="0" max="200" step="1" title="Подрезка справа, мм">' +
+                    '<input type="number" data-tree-inL="' + b.bendId + '" value="' + (b.branch.insetLeft || 0) + '" min="0" max="4000" step="1" title="Подрезка слева, мм">' +
+                    '<input type="number" data-tree-inR="' + b.bendId + '" value="' + (b.branch.insetRight || 0) + '" min="0" max="4000" step="1" title="Подрезка справа, мм">' +
                 '</div>' +
             '</div>';
         }
@@ -281,8 +284,8 @@
         });
 
         container.querySelectorAll('[data-tree-angle]').forEach(function (inp) {
-            inp.addEventListener('input', function () {
-                treeModel.updateBend(S.sheetTree, inp.getAttribute('data-tree-angle'), { angle: parseFloat(inp.value) || 90 });
+            KB.ui.editor.bindAngleInput(inp, function (angle) {
+                treeModel.updateBend(S.sheetTree, inp.getAttribute('data-tree-angle'), { angle: angle });
                 callbacks.scheduleRedraw();
             });
         });

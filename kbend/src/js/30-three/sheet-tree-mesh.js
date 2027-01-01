@@ -17,7 +17,7 @@
 
     function buildFaceMaterial(matKey) {
         var matProps = {
-            steel:     { color: 0x8899a6, roughness: 0.45, metalness: 0.65 },
+            steel:     { color: 0x839fbf, roughness: 0.54, metalness: 0.38 },
             stainless: { color: 0xcfd5db, roughness: 0.25, metalness: 0.85 },
             aluminum:  { color: 0xe2e8f0, roughness: 0.35, metalness: 0.55 },
             copper:    { color: 0xcb6d51, roughness: 0.30, metalness: 0.75 }
@@ -101,16 +101,16 @@
 
         var baseMat = buildFaceMaterial(geom.matKey);
         var selectedFaceMat = baseMat.clone();
-        selectedFaceMat.emissive = new THREE.Color(0x1d4ed8);
+        selectedFaceMat.color.set(0x3980ef); selectedFaceMat.emissive = new THREE.Color(0x184ed8);
         selectedFaceMat.emissiveIntensity = 0.22;
 
         var selectedBendMat = baseMat.clone();
-        selectedBendMat.emissive = new THREE.Color(0xd97706);
+        selectedBendMat.color.set(0x285bea); selectedBendMat.emissive = new THREE.Color(0x2545d1);
         selectedBendMat.emissiveIntensity = 0.35;
 
         var freeEdgeMat = new THREE.MeshStandardMaterial({
-            color: 0x34d399,
-            emissive: 0x10b981,
+            color: 0x3365ff,
+            emissive: 0x1334dc,
             emissiveIntensity: 0.45,
             transparent: true,
             opacity: 0.72,
@@ -150,9 +150,9 @@
             // Тонкая обводка рёбер грани для чёткой читаемости коробочки
             var edgesGeo = new THREE.EdgesGeometry(boxGeo);
             var edgesMat = new THREE.LineBasicMaterial({
-                color: isSelFace ? 0x60a5fa : 0x334155,
+                color: isSelFace ? 0x164df2 : 0x385574,
                 transparent: true,
-                opacity: isSelFace ? 0.9 : 0.45
+                opacity: isSelFace ? 0.9 : 0.48
             });
             var edgesLine = new THREE.LineSegments(edgesGeo, edgesMat);
             edgesLine.position.set(cx, 0, cz);

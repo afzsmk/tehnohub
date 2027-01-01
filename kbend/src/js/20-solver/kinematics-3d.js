@@ -572,9 +572,9 @@
             var pt = pts[p];
             var px = pt.x;
             var py = pt.y - punchYOffset;
-            if (py >= 144 && px >= -35 && px <= 35) return 'ram';
+            if (py >= 144 && px >= -35 && px <= 35) return {tool:'ram',point:{x:pt.x,y:pt.y}};
             var dy = pt.y + S;
-            if (dy <= dieBaseY && px >= -35 && px <= 35) return 'bed';
+            if (dy <= dieBaseY && px >= -35 && px <= 35) return {tool:'bed',point:{x:pt.x,y:pt.y}};
         }
         return null;
     }
@@ -589,7 +589,7 @@
             var py = pt.y - punchYOffset;
             var nearTip = isWorkZone && Math.hypot(px, py) <= contactSafeDist;
             if (!nearTip && kinematics2D.pointInPolygonIndexed(px, py, punchIdx)) {
-                if (distanceToPolygonBoundary(px, py, punchIdx) > tol) return 'punch';
+                if (distanceToPolygonBoundary(px, py, punchIdx) > tol) return {tool:'punch',point:{x:pt.x,y:pt.y}};
             }
         }
         return null;
@@ -607,7 +607,7 @@
             var inDieGroove = isWorkZone && (px >= -(halfV + 1.5) && px <= halfV + 1.5) && (dy >= -20 && dy <= 1.5);
             var restingOnDie = (dy >= -0.9 && dy <= 1.2 && px >= -30.5 && px <= 30.5);
             if (!inDieGroove && !restingOnDie && kinematics2D.pointInPolygonIndexed(px, dy, dieIdx)) {
-                if (distanceToPolygonBoundary(px, dy, dieIdx) > tol) return 'die';
+                if (distanceToPolygonBoundary(px, dy, dieIdx) > tol) return {tool:'die',point:{x:pt.x,y:pt.y}};
             }
         }
         return null;
@@ -646,7 +646,7 @@
             if (!leftOk || !rightOk) {
                 return {
                     collides: true,
-                    tool: 'die_support',
+                    tool: 'die_support',leftOk,rightOk,
                     label: active.label + ' висит в воздухе (нет опоры на матрицу V' + V + ')'
                 };
             }
@@ -667,14 +667,14 @@
             for (var q = 0; q < 2; q++) {
                 // 1. Верхняя балка и стол станка — сплошные по всей ширине Z
                 var pressHit = testPolyPress(quads[q], S, dieBaseY, offset);
-                if (pressHit) return { collides: true, tool: pressHit, label: f.label };
+                if (pressHit) return { collides: true, ...pressHit, faceId:f.id, label: f.label };
 
                 // 2. Сегментный пуансон — только в его Z-диапазоне [zPunchMin, zPunchMax]
                 if (f.aabb.maxZ >= zPunchMin - 0.1 && f.aabb.minZ <= zPunchMax + 0.1) {
                     var clippedPunch = clipQuadToZRange(quads[q], zPunchMin, zPunchMax);
                     if (clippedPunch.length >= 3) {
                         var punchHit = testPolyPunch(clippedPunch, isWork, contactSafeDist, punchIdx, S, offset);
-                        if (punchHit) return { collides: true, tool: punchHit, label: f.label };
+                        if (punchHit) return { collides: true, ...punchHit, faceId:f.id, label: f.label };
                     }
                 }
 
@@ -683,7 +683,7 @@
                     var clippedDie = clipQuadToZRange(quads[q], zDieMin, zDieMax);
                     if (clippedDie.length >= 3) {
                         var dieHit = testPolyDie(clippedDie, isWork || !f.isRaised, dieIdx, S, V);
-                        if (dieHit) return { collides: true, tool: dieHit, label: f.label };
+                        if (dieHit) return { collides: true, ...dieHit, faceId:f.id, label: f.label };
                     }
                 }
             }

@@ -1,0 +1,33 @@
+module.exports=async({p,click,wait,shot,put,lengths,assert,errors})=>{
+ await click('#modeProfileBtn');await click('[data-preset="U"]');await click('#viewHelp');
+ await p.waitForSelector('#guide');await click('#close');
+ await click('#modeBoxBtn');await click('#general');await put('#size1',8);
+ await click('#check');await wait(400);
+ console.log('Диагностика',await p.locator('#issues').innerText());
+ assert.ok(await p.locator('#issues [data-problem]').count());
+ await click('#issues [data-problem]');await wait(450);assert.equal(await p.locator('#studio').getAttribute('data-view'),'split');
+ await click('#check');await click('#issues [data-fix]');await wait(400);assert.ok((await lengths())[1]>8);
+ await click('#design');await click('#general');await put('#angle0',45);
+ assert.equal(await p.locator('#angle0').inputValue(),'90');
+ await click('#resetShape');await click('#allow');await wait(400);
+ await click('#release');await click('#card');await p.waitForSelector('#techCardOverlay.show');
+ await p.fill('#techCardOrderInput','К-024');await p.fill('#techCardQuantityInput','15');
+ await p.fill('#techCardOperatorInput','Иванов');
+ const [dl]=await Promise.all([p.waitForEvent('download'),click('#techCardDownloadBtn')]);
+ const content=require('fs').readFileSync(await dl.path(),'utf8');
+ for(const field of ['К-024','15 шт.','Иванов'])assert.ok(content.includes(field),field);console.log('Карта',dl.suggestedFilename());
+ await click('#techCardCloseBtn');await click('#design');await wait(1500);
+ await click('#save');await wait(250);await click('#library');await click('.profile-item');await click('#deleteBtn');await click('#allow');await p.waitForSelector('.profile-item',{state:'detached'});assert.equal(await p.locator('.profile-item').count(),0);
+ await click('#close');await wait(350);await click('#openDie');await click('#allAuto');await click('#setTools');
+ assert.equal(await p.evaluate(()=>KB.state.manualDie),null);
+ await click('#openPunch');await click('[data-choice="2"]');await click('#setTools');await p.selectOption('#material','aluminum');
+ assert.equal(await p.evaluate(()=>KB.state.manualPunch),'acute');
+ await click('#corners summary');await click('[data-corner="round"]');await click('#flatViewBtn');
+ assert.equal(await p.evaluate(()=>KB.state.sheetTree.cornerRelief.type),'round');
+ assert.ok(await p.evaluate(()=>document.querySelector('#blankClip path').getAttribute('d').includes('A')));
+ await shot('round');
+ await click('#modeProfileBtn');await click('[data-preset="angle"]');await p.evaluate(()=>{KB.state.segments[0].length=7;KB.app.redraw()});await wait(400);
+ console.log('profile diagnostic',await p.evaluate(()=>KB.state.simSolverResult.failure));
+ await click('#check');await click('#seeStop');await shot('angleFailure');
+ console.log('OK',errors);
+}

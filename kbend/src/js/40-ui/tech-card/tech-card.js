@@ -412,10 +412,10 @@
         var punchText = step.punchType === 'acute' ? 'Прямой' : 'Гусёк';
         // Угол в нагруженном состоянии: заданный угол между полками минус
         // пружинение. Пружинение посчитано от поворота материала
-        // (180° минус заданный угол), поэтому у острого угла оно меньше.
-        // Ход пуансона — на 180° больше: это поворот материала под нагрузкой.
-        var loadedAngle = bendInput.angle - (Number(bendModel.springbackDeg) || 0);
-        var punchTravel = 180 - loadedAngle;
+        // (180° минус заданный угол), поэтому при равных условиях для острого угла оно больше.
+        // Угловой ход — поворот материала под нагрузкой.
+        var loadedAngle = bendModel.loadedAngle ?? (bendInput.angle - (Number(bendModel.springbackDeg)||0));
+        var punchTravel = bendModel.loadBendDeg ?? (180-loadedAngle);
         var orientChip = step.turnBeforeStep
             ? '<span class="tc-chip tc-chip-turn">↻ Поворот' + (step.yawDeg !== undefined ? (' (' + step.yawDeg + '°)') : ' 180°') + '</span>'
             : '<span class="tc-chip tc-chip-muted">без поворота' + (step.yawDeg !== undefined ? (' (' + step.yawDeg + '°)') : '') + '</span>';
@@ -424,9 +424,11 @@
             + '<td><span class="tc-step-dot">' + (stepIndex + 1) + '</span></td>'
             + '<td class="tc-cell-thumb">' + thumb + '</td>'
             + '<td class="tc-cell-bend"><b>Г' + (bendIdx + 1) + '</b><span class="tc-sub">' + directionText + '</span></td>'
-            + '<td class="tc-cell-angle" title="Угол между полками детали. «Нагр.» — угол в нагруженном состоянии: заданный минус пружинение. «Ход» — на сколько градусов доводит пуансон, это на 180° больше."><b>' + techCardEscape(techCardNumber(bendInput.angle, 0)) + '°</b><span class="tc-sub">нагр. ' + techCardEscape(techCardNumber(loadedAngle, 1)) + '°</span><span class="tc-sub">ход ' + techCardEscape(techCardNumber(punchTravel, 1)) + '°</span></td>'
+            + '<td class="tc-cell-angle" title="Угол между полками детали. «Нагр.» — угол в нагруженном состоянии: заданный минус пружинение. «Ход» — на сколько градусов доводит пуансон, это 180° минус угол под нагрузкой."><b>' + techCardEscape(techCardNumber(bendInput.angle, 0)) + '°</b><span class="tc-sub">нагр. ' + techCardEscape(techCardNumber(loadedAngle, 2)) + '°</span><span class="tc-sub">ход ' + techCardEscape(techCardNumber(punchTravel, 2)) + '°</span><span class="tc-sub">α BA ' + techCardEscape(techCardNumber(bendModel.allowanceDeg, 2)) + '°</span></td>'
             + '<td class="tc-cell-punch">' + punchText + ((step.punchPlan && step.punchPlan.ok) ? '<span class="tc-sub">' + techCardEscape(step.punchPlan.label) + '</span>' : ((defaultPunchPlan && defaultPunchPlan.ok) ? '<span class="tc-sub">' + techCardEscape(defaultPunchPlan.label) + '</span>' : '')) + '</td>'
-            + '<td class="tc-cell-orient">' + orientChip + withdrawChip + '</td>'
+            + '<td class="tc-cell-orient">' + orientChip + withdrawChip
+            + '<span class="tc-sub">BA ' + techCardEscape(techCardNumber(bendModel.BA, 3)) + ' мм</span>'
+            + '<span class="tc-sub">BD ' + techCardEscape(techCardNumber(bendModel.BD, 3)) + ' мм</span></td>'
             + '<td class="tc-cell-fact"><span class="tc-fact-box"></span></td>'
             + '</tr>';
     }
@@ -614,9 +616,9 @@
         };
 
         if (isFeasible) {
-            var notes = '<section class="tc-block tc-notes">';
+            var notes = '<section class="tc-block tc-notes"><div class="tc-note tc-note-info"><b>Развёртка.</b> '+(geom.method==='nominal'?'По повороту готовой детали.':'Совместимость K-Bend. Для BA и BD из поворота готовой детали вычтена расчётная поправка.')+' α BA — поворот для расчёта припуска и вычета. Углы под нагрузкой приведены отдельно.</div>';
             notes += '<div class="tc-note tc-note-info"><b>Порядок действий.</b> Гнуть сверху вниз по таблице. Пуансон и матрицу не разворачивать; «Повернуть 180°» — разворот заготовки до установки в пресс. Схемы условные, размеры с них не снимать. Цвета: оранжевый — текущий гиб, синий — уже выполнен, серый — предстоит.</div>';
-            notes += '<div class="tc-note tc-note-info"><b>Углы.</b> В таблице указан угол между полками детали. «Нагр.» — угол в нагруженном состоянии, заданный минус пружинение: 45° → 44.0°, 60° → 59.1°, 90° → 89.4°, 120° → 119.6°. «Ход» — на сколько градусов доводит пуансон, на 180° больше: для 45° это 136°, для 120° — 60.4°.</div>';
+            notes += '<div class="tc-note tc-note-info"><b>Углы.</b> Задан угол между полками готовой детали. «Нагр.» — расчётный угол между полками под нагрузкой с учётом пружинения. «Ход» — поворот листа в градусах, равный 180° минус угол под нагрузкой.</div>';
             if (hasWithdrawalNotes) {
                 notes += '<div class="tc-note tc-note-warn"><b>Контакт при отводе.</b> Расчёт отметил возможное касание на гибах ' + techCardEscape(sequence.filter(function (step) { return step.withdrawalCollision; }).map(function (step) { return step.bendIdx + 1; }).join(', ')) + '. Это не блокирует процесс: проверьте на пробной детали и при необходимости поправьте отвод.</div>';
             }
@@ -672,7 +674,9 @@
 
     function downloadTechCardHtml() {
         if (!currentMarkup) showTechCard(collectContext ? collectContext() : null);
-        var html = wrapStandalone(currentMarkup, currentTitle);
+        updateTechCardBindings();
+        var host = document.getElementById('techCardDocument');
+        var html = wrapStandalone(host ? host.innerHTML : currentMarkup, currentTitle);
         var blob = new Blob([html], { type: 'text/html;charset=utf-8' });
         var url = URL.createObjectURL(blob);
         var link = document.createElement('a');

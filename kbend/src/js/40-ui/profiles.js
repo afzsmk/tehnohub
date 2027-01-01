@@ -3,7 +3,7 @@
     "use strict";
 
     var S = KB.state;
-    var STORAGE_KEY = 'kbend_profiles';
+    var STORAGE_KEY = 'kbend_next_documents_v1';
     var callbacks = {
         getMaterialKey: function () { return 'steel'; },
         getThickness: function () { return 2; },
@@ -12,17 +12,49 @@
         onApplied: function () {}
     };
 
-    function getProfiles() {
+    function readProfiles(key) {
         try {
-            var data = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('bender_profiles');
-            return JSON.parse(data) || [];
+            var profiles = JSON.parse(localStorage.getItem(key));
+            return Array.isArray(profiles) ? profiles : null;
         } catch (e) {
-            return [];
+            return null;
         }
     }
 
+    function getProfiles() {
+        var profiles = readProfiles(STORAGE_KEY);
+        if (profiles) return profiles;
+
+        var imported = [];
+        for (var key of ['kbend_profiles', 'bender_profiles']) {
+            for (var profile of readProfiles(key) || []) {
+                if (!profile || typeof profile.name !== 'string' || !profile.name.trim() ||
+                    !Array.isArray(profile.segments) || !Array.isArray(profile.bends)) continue;
+                var match = imported.find(item => item.name === profile.name);
+                if (match && JSON.stringify(match) === JSON.stringify(profile)) continue;
+                if (match) {
+                    var number = 1;
+                    var name;
+                    do {
+                        name = profile.name + ' · импорт ' + number++;
+                    } while (imported.some(item => item.name === name));
+                    profile = Object.assign({}, profile, {name: name});
+                }
+                imported.push(profile);
+            }
+        }
+        if (imported.length) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(imported));
+            } catch (e) {
+                // Legacy records remain readable if the browser blocks writes.
+            }
+        }
+        return imported;
+    }
+
     function saveProfiles(profiles) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(profiles));
+        try{localStorage.setItem(STORAGE_KEY, JSON.stringify(profiles));return true}catch{KB.workbench.toast("Не удалось записать библиотеку");return false}
     }
 
     function refreshList() {
@@ -35,9 +67,9 @@
         }
         list.innerHTML = profiles.map(function (p, i) {
             var date = p.savedAt ? new Date(p.savedAt).toLocaleDateString('ru-RU') : '';
-            var icon = p.mode === 'box' ? '📦 ' : '';
+            var icon=KB.workbench.previewDoc(p);
             return '<div class="profile-item" data-profile-idx="' + i + '">' +
-                '<span class="profile-item-name">' + icon + p.name + '</span>' +
+                '<span class="profile-item-name">' + icon + KB.ui.techCard.escape(p.name) + '</span>' +
                 '<span class="profile-item-date">' + date + '</span>' +
             '</div>';
         }).join('');
@@ -60,11 +92,12 @@
         return S.bends.map(function (b) { return { angle: b.angle, direction: b.direction }; });
     }
 
-    function saveCurrent() {
+    async function saveCurrent() {
         var name = document.getElementById('profileName').value.trim();
-        if (!name) { alert('Введите имя детали!'); return; }
+        if (!name) { KB.workbench.toast('Введите имя детали!'); return; }
         var profile = {
-            name: name,
+            method:S.method,name: name, links:KB.workbench.getLinks(),
+            manualDie:S.manualDie, manualPunch:S.manualPunch, preset:S.activePreset3D,
             mode: S.mode || 'profile',
             material: callbacks.getMaterialKey(),
             thickness: callbacks.getThickness(),
@@ -77,12 +110,13 @@
         var profiles = getProfiles();
         var existingIdx = profiles.findIndex(function (p) { return p.name === name; });
         if (existingIdx >= 0) {
-            if (!confirm('Перезаписать "' + name + '"?')) return;
+            if (!await KB.workbench.ask('Перезаписать "' + name + '"?')) return;
             profiles[existingIdx] = profile;
         } else {
             profiles.push(profile);
         }
-        saveProfiles(profiles);
+        if(!saveProfiles(profiles))return;
+        KB.workbench.saved();
         refreshList();
     }
 
@@ -90,9 +124,9 @@
         var profiles = getProfiles();
         var name = document.getElementById('profileName').value.trim();
         var profile = profiles.find(function (p) { return p.name === name; });
-        if (!profile) { alert('Деталь не найдена!'); return; }
+        if (!profile) { KB.workbench.toast('Деталь не найдена!'); return; }
 
-        var mat = profile.material || 'steel';
+        S.method=profile.method||"legacy";var mat = profile.material || 'steel';
         document.getElementById('material').value = mat;
         document.querySelectorAll('#materialPresets .mat-btn').forEach(function (b) {
             b.classList.toggle('active-preset', b.dataset.material === mat);
@@ -108,29 +142,29 @@
             KB.model.tree.reindexTree(S.sheetTree);
             S.selectedFaceId = 'root';
             S.selectedBendIdx = -1;
-            S.manualDie = null;
+            S.manualDie = profile.manualDie ?? null; S.manualPunch = profile.manualPunch || 'auto'; S.activePreset3D = profile.preset || '';
             callbacks.setMode('box', true);
         } else {
             S.segments = profile.segments.map(function (s) { return { length: s.length }; });
             S.bends = profile.bends.map(function (b) { return { angle: b.angle, direction: b.direction }; });
             S.selectedBendIdx = -1;
-            S.manualDie = null;
+            S.manualDie = profile.manualDie ?? null; S.manualPunch = profile.manualPunch || 'auto'; S.activePreset3D = profile.preset || '';
             callbacks.setMode('profile', true);
         }
 
         if (KB.simulation && KB.simulation.controller) KB.simulation.controller.showFinishedPart(true);
-        callbacks.onApplied();
+        KB.workbench.loaded(profile);callbacks.onApplied();
     }
 
-    function deleteSelected() {
+    async function deleteSelected() {
         var name = document.getElementById('profileName').value.trim();
-        if (!name) { alert('Выберите деталь для удаления!'); return; }
+        if (!name) { KB.workbench.toast('Выберите деталь для удаления!'); return; }
         var profiles = getProfiles();
         var idx = profiles.findIndex(function (p) { return p.name === name; });
-        if (idx < 0) { alert('Деталь не найдена!'); return; }
-        if (!confirm('Удалить "' + name + '"?')) return;
+        if (idx < 0) { KB.workbench.toast('Деталь не найдена!'); return; }
+        if (!await KB.workbench.ask('Удалить "' + name + '"?')) return;
         profiles.splice(idx, 1);
-        saveProfiles(profiles);
+        if(!saveProfiles(profiles))return;
         document.getElementById('profileName').value = '';
         refreshList();
     }
@@ -154,7 +188,7 @@
 
     KB.ui = KB.ui || {};
     KB.ui.profiles = Object.freeze({
-        init: init,
+        getProfiles,saveProfiles,init: init,
         refreshList: refreshList,
         saveCurrent: saveCurrent,
         loadSelected: loadSelected,
